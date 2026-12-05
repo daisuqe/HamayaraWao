@@ -27,7 +27,7 @@
   .dotLabel { display: inline-flex; align-items: flex-end; gap: var(--dot, 2px); vertical-align: -3px; }
   .dotLabel canvas { image-rendering: pixelated; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #f3f4f6; color: #0a0a0b;
+  html, body { margin: 0; height: 100%; background: #ececec; color: #0a0a0a;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
   /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
   #app { margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; height: 100%; }
@@ -50,13 +50,13 @@
   h1 { margin: 0; font-size: 48px; font-weight: normal; }
   #info { font-size: 16px; white-space: pre; }
   #top { display: flex; gap: 10px; align-items: center; }
-  #goalBox { background: #e1e3e7; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; }
+  #goalBox { background: #d0d0d0; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; }
   #goalBox span { font-size: 36px; margin-bottom: 8px; }
   #help { font-size: 18px; line-height: 1.5; flex: 1; }
-  #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #e1e3e7; border-radius: 8px; touch-action: none; display: block; }
+  #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #d0d0d0; border-radius: 8px; touch-action: none; display: block; }
   #app.wide #board { align-self: flex-start; }
-  button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #d6d9de; color: #0a0a0b; cursor: pointer; }
-  button:active { background: #c3c7ce; }
+  button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #d0d0d0; color: #0a0a0a; cursor: pointer; }
+  button:active { background: #bdbdbd; }
   button:disabled { opacity: .4; }
   /* クリアの画面：紙吹雪・虹色に跳ねる CLEAR!・回りながら出てくる虹色の字・点数 */
   #clear { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; z-index: 5; overflow: hidden; }
@@ -70,7 +70,7 @@
   #clearInfo { font-size: 24px; animation: fadeUp .4s ease-out .9s backwards; }
   #clearScore { font-size: 48px; color: #fff100; animation: scorePop .5s cubic-bezier(.2, 1.8, .4, 1) 1.1s backwards; }
   #clear button { flex: none; padding: 12px 56px; font-size: 24px; background: #fff; animation: fadeUp .4s ease-out 1.3s backwards; }
-  #clear button:active { background: #e1e3e7; }
+  #clear button:active { background: #e3e3e3; }
   @keyframes clearFade { from { background: rgba(0,0,0,0); } }
   @keyframes ltrPop { from { transform: translateY(-80px) scale(.2); opacity: 0; } }
   @keyframes ltrWave { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
@@ -78,26 +78,26 @@
   @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
   @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
   /* ステージ選択 */
-  #select { position: fixed; inset: 0; background: #f3f4f6; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
+  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
   #select.show { display: flex; }
-  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #3d4046; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
+  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #404040; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
-    background: #e1e3e7; border-radius: 8px; }
+    background: #d0d0d0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー */
   .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
   .pick:active { background: transparent; opacity: .7; }
   .pick canvas { width: var(--glyph, 36px); height: var(--glyph, 36px); image-rendering: pixelated; display: block; }
   /* 確認ダイアログ */
   #confirm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; }
   #confirm.show { display: flex; }
-  #confirmBox { background: #f3f4f6; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 18px;
+  #confirmBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 18px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #confirmMsg { font-size: 15px; line-height: 1.6; text-align: center; white-space: pre-line; }
   #confirmBtns { display: flex; gap: 10px; }
   #confirmBtns button { flex: 1; padding: 12px 0; }
-  #confirmBtns button:focus-visible { outline: 3px solid #0a0a0b; outline-offset: 2px; }
-  #confirmYes { background: #0a0a0b; color: #fff; }
-  #confirmYes:active { background: #333336; }
+  #confirmBtns button:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #confirmYes { background: #0a0a0a; color: #fff; }
+  #confirmYes:active { background: #343434; }
   /* アプリ一覧へ移動の確認：Yes と No を同じ大きさに */
   #confirm.apps { background: rgba(0,0,0,.5); }
   #confirm.apps #confirmBox { width: min(380px, calc(100% - 24px)); }
@@ -117,38 +117,38 @@
     #select h1 { margin: 0 0 -2px; }
   }
   #appsBtn:active { background: none; }
-  #appsBtn:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
+  #appsBtn:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
   #appsBtn canvas { width: 29px; height: 29px; image-rendering: pixelated; display: block; }
   /* 著作権の表示（スタート画面の一番下）と LICENSE の画面 */
   /* スタート画面の一番下：Manual ボタン、その下に著作権 */
   /* 一番下の段：合計点と Manual ボタンを横に並べる */
-  #selFoot { flex: none; display: flex; align-items: center; gap: 24px; }
-  #score { flex: none; font-size: 24px; white-space: nowrap; padding: 5px 12px; background: none; }
-  #score:hover { background: #e1e3e7; }
-  #score:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
+  #selFoot { flex: none; display: flex; align-items: center; gap: 12px; }
+  #score { flex: none; width: min(160px, calc(50vw - 16px)); padding: 10px 0; white-space: nowrap; }   /* Manual と同じ大きさのボタン */
+  #score:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
   /* 字ごとの点数の一覧（Score を押すと出る） */
   #scores { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
   #scores.show { display: flex; }
-  #scoresBox { background: #f3f4f6; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+  #scoresBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #scoresTotal { margin: 0; font-size: 32px; font-weight: normal; text-align: center; }
   #scoresList { columns: 130px; column-gap: 16px; overflow-y: auto; font-size: 16px; }   /* 上から下へ、次の列へと読む */
   .scoreRow { display: flex; align-items: center; gap: 10px; padding: 4px 4px; break-inside: avoid; }
   .scoreRow .ch { font-size: 18px; width: 1.2em; }
   .scoreRow .mv { flex: 1; opacity: .6; }
+  .scoreRow .mv.best { opacity: 1; color: #46a81a; }   /* 目標の手数以下で解いた字の手数は緑 */
   .scoreRow .pt { min-width: 2.5em; text-align: right; }
   .scoreRow.none { opacity: .35; }
   #scoresClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
-  #scoresClose:focus-visible { outline: 3px solid #0a0a0b; outline-offset: 2px; }
-  #selManual { flex: none; width: 160px; padding: 10px 0; }
-  #selManual:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
-  #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0b; opacity: .45; }
+  #scoresClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #selManual { flex: none; width: min(160px, calc(50vw - 16px)); padding: 10px 0; }
+  #selManual:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0a; opacity: .45; }
   #copyright:hover, #copyright:focus-visible { opacity: .8; }
-  #copyright:focus-visible { outline: 2px solid #0a0a0b; }
+  #copyright:focus-visible { outline: 2px solid #0a0a0a; }
   #copyright:active { background: none; }
   #license { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
   #license.show { display: flex; }
-  #licenseBox { background: #f3f4f6; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+  #licenseBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #licenseText { margin: 0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -156,11 +156,11 @@
   /* ゲーム中の Menu の画面と、遊び方（Manual） */
   #gameMenu, #manual { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
   #gameMenu.show, #manual.show { display: flex; }
-  #gameMenuBox { background: #f3f4f6; border-radius: 12px; padding: 20px; width: min(280px, 100%); display: flex; flex-direction: column; gap: 10px;
+  #gameMenuBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(280px, 100%); display: flex; flex-direction: column; gap: 10px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #gameMenuBox button { flex: none; padding: 12px 0; }
-  #gameMenuBox button:focus-visible, #manualClose:focus-visible { outline: 3px solid #0a0a0b; outline-offset: 2px; }
-  #manualBox { background: #f3f4f6; border-radius: 12px; padding: 18px; width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+  #gameMenuBox button:focus-visible, #manualClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #manualBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #manualBox h2 { margin: 0; font-size: 16px; font-weight: normal; text-align: center; }
   #manualText { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
@@ -221,34 +221,67 @@
     <ul id="manualText">
       <li>ブロック 9 個でお題のひらがなを作ります。</li>
       <li>ブロックを回したい先へドラッグすると、ほかのブロックと接している角を軸に回ります。回して離すと、90° 回ります。</li>
-      <li class="fig" aria-hidden="true">
-        <!-- 図：右上のブロックを、下の角（青い点）を軸に、時計回りに下へ回す。指は「回り終わったとき辺が接する線（オレンジ）」のある左下の 45° へ -->
+      <template id="figByArea">
+        <!-- 以前の図（指の位置の 45° エリアで回す方式）：右上のブロックを、下の角（青い点）を軸に、時計回りに下へ回す。指は「回り終わったとき辺が接する線（オレンジ）」のある左下の 45° へ -->
         <svg viewBox="0 0 152 152" width="152" height="152">
-          <defs><marker id="mArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0a0a0b"/></marker></defs>
-          <rect x="0" y="0" width="152" height="152" rx="8" fill="#e1e3e7"/>
+          <defs><marker id="mArrowOld" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0a0a0a"/></marker></defs>
+          <rect x="0" y="0" width="152" height="152" rx="8" fill="#d0d0d0"/>
           <path d="M76,32 L76,152 L0,152 L0,108 Z" fill="#3d5fd6" opacity=".13"/>
           <g stroke="rgba(0,0,0,.14)" stroke-width="2">
-            <rect x="10" y="10" width="22" height="22" fill="#0a0a0b"/><rect x="32" y="10" width="22" height="22" fill="#fff"/>
-            <rect x="32" y="32" width="22" height="22" fill="#fff"/><rect x="10" y="32" width="22" height="22" fill="#0a0a0b"/>
+            <rect x="10" y="10" width="22" height="22" fill="#0a0a0a"/><rect x="32" y="10" width="22" height="22" fill="#fff"/>
+            <rect x="32" y="32" width="22" height="22" fill="#fff"/><rect x="10" y="32" width="22" height="22" fill="#0a0a0a"/>
           </g>
           <g opacity=".35">
-            <rect x="54" y="54" width="22" height="22" fill="#fff"/><rect x="76" y="54" width="22" height="22" fill="#0a0a0b"/>
+            <rect x="54" y="54" width="22" height="22" fill="#fff"/><rect x="76" y="54" width="22" height="22" fill="#0a0a0a"/>
             <rect x="76" y="76" width="22" height="22" fill="#fff"/><rect x="54" y="76" width="22" height="22" fill="#fff"/>
           </g>
           <rect x="55" y="55" width="42" height="42" fill="none" stroke="#3d5fd6" stroke-width="2" stroke-dasharray="4 3"/>
           <g>
-            <rect x="54" y="10" width="22" height="22" fill="#0a0a0b"/><rect x="76" y="10" width="22" height="22" fill="#fff"/>
+            <rect x="54" y="10" width="22" height="22" fill="#0a0a0a"/><rect x="76" y="10" width="22" height="22" fill="#fff"/>
             <rect x="76" y="32" width="22" height="22" fill="#fff"/><rect x="54" y="32" width="22" height="22" fill="#fff"/>
             <rect x="55" y="11" width="42" height="42" fill="none" stroke="#3d5fd6" stroke-width="2"/>
           </g>
           <line x1="54" y1="56" x2="54" y2="98" stroke="#f39800" stroke-width="5"/>
-          <path d="M84,30 A38,38 0 0 1 84,78" fill="none" stroke="#0a0a0b" stroke-width="2" marker-end="url(#mArrow)"/>
-          <line x1="76" y1="32" x2="58" y2="118" stroke="#0a0a0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#mArrow)"/>
-          <circle cx="56" cy="128" r="9" fill="#0a0a0b" opacity=".25"/>
+          <path d="M84,30 A38,38 0 0 1 84,78" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#mArrowOld)"/>
+          <line x1="76" y1="32" x2="58" y2="118" stroke="#0a0a0a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#mArrowOld)"/>
+          <circle cx="56" cy="128" r="9" fill="#0a0a0a" opacity=".25"/>
           <circle cx="54" cy="54" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
         </svg>
+      </template>
+      <li>押した所にいちばん近い角が回る軸になります。指をその角のまわりに回した向きと角度で、ブロックが回ります。指を元の位置に戻すと回しません。</li>
+      <li class="fig" aria-hidden="true">
+        <!-- 図：押した所（指）にいちばん近い角（青い点）が軸。指をその角のまわりに回すと、ブロックも同じ向きに回る -->
+        <svg viewBox="0 0 236 172" width="236" height="172" font-family="system-ui, sans-serif" font-size="12" fill="#0a0a0a">
+          <defs>
+            <marker id="mArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5fd6"/></marker>
+          </defs>
+          <rect x="0" y="0" width="236" height="172" rx="8" fill="#d0d0d0"/>
+          <!-- 動かないブロック -->
+          <g stroke="rgba(0,0,0,.14)" stroke-width="2">
+            <rect x="20" y="20" width="32" height="32" fill="#0a0a0a"/><rect x="52" y="20" width="32" height="32" fill="#fff"/>
+            <rect x="52" y="52" width="32" height="32" fill="#fff"/><rect x="20" y="52" width="32" height="32" fill="#0a0a0a"/>
+          </g>
+          <!-- 回った先（うすく） -->
+          <g opacity=".3">
+            <rect x="84" y="84" width="32" height="32" fill="#fff"/><rect x="116" y="84" width="32" height="32" fill="#0a0a0a"/>
+            <rect x="116" y="116" width="32" height="32" fill="#fff"/><rect x="84" y="116" width="32" height="32" fill="#fff"/>
+          </g>
+          <rect x="85" y="85" width="62" height="62" fill="none" stroke="#0a0a0a" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <!-- 回すブロック -->
+          <g>
+            <rect x="84" y="20" width="32" height="32" fill="#0a0a0a"/><rect x="116" y="20" width="32" height="32" fill="#fff"/>
+            <rect x="116" y="52" width="32" height="32" fill="#fff"/><rect x="84" y="52" width="32" height="32" fill="#fff"/>
+            <rect x="85" y="21" width="62" height="62" fill="none" stroke="#3d5fd6" stroke-width="2"/>
+          </g>
+          <!-- 指の動き：軸のまわりを時計回り -->
+          <path d="M105.2,62.8 A30,30 0 0 1 103.3,107" fill="none" stroke="#3d5fd6" stroke-width="3" marker-end="url(#mArrow)"/>
+          <circle cx="105.2" cy="62.8" r="8" fill="#3d5fd6" opacity=".35" stroke="#3d5fd6" stroke-width="1.5"/>
+          <!-- 軸 -->
+          <circle cx="84" cy="84" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
+          <!-- 説明 -->
+          <line x1="80" y1="90" x2="60" y2="118" stroke="#0a0a0a" stroke-width="1"/><text x="26" y="132">近い角が軸</text>
+        </svg>
       </li>
-      <li>回したい方向が複雑な場合は接したい辺があるエリアにドラッグ先を移動してください。元のマスに指を戻すと回しません。</li>
       <li>回る先にブロックがあるときや、ブロックで島が離れる場合は回りません。</li>
       <li>GOAL と同じ絵になればクリア。</li>
       <li>Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
@@ -274,7 +307,7 @@
 'use strict';
 // ---- 定数 ----
 // 答えはひらがな：文字の部分は明るめの紺、ほかは白
-const KANA_PAL = { fill: ['#ffffff', '#0a0a0b'], edge: 'rgba(0,0,0,.14)' };   // 文字の部分は画面の文字と同じ黒に近いグレー
+const KANA_PAL = { fill: ['#ffffff', '#0a0a0a'], edge: 'rgba(0,0,0,.14)' };   // 文字の部分は画面の文字と同じ黒に近いグレー
 const ACCENT = '#3d5fd6';   // 盤の上の目印（つかんだブロック・行き先）の色
 let PAL = KANA_PAL;
 let GW = 9, GH = 9;                         // 盤のマス数
@@ -340,7 +373,7 @@ const GYO = ['WWNWNNN', 'NNWWWWW', 'WWNWNNN', 'NNWWWNW', 'WNWWWNW', 'WNWWWNW', '
 function dotCanvas(rows) {
   const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
   c.style.width = `calc(var(--dot, 2px) * ${c.width})`; c.style.height = `calc(var(--dot, 2px) * ${c.height})`;
-  const g = c.getContext('2d'); g.fillStyle = '#0a0a0b';
+  const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
   rows.forEach((row, y) => [...row].forEach((v, x) => { if (v === 'N') g.fillRect(x, y, 1, 1); }));
   return c;
 }
@@ -646,12 +679,12 @@ const cv = document.getElementById('board'), ctx = cv.getContext('2d');
 const gcv = document.getElementById('goal'), gctx = gcv.getContext('2d');
 let cs = 40, ox = 0, oy = 0;
 
-// ---- 見える範囲（カメラ）：駒の範囲に、周りを1マスずつ足した正方形を盤いっぱいに映す ----
+// ---- 見える範囲（カメラ）：駒の範囲に、周りを 0.5 マスずつ足した正方形を盤いっぱいに映す ----
 let cam = { x: 0, y: 0, size: 9 };
 function camTarget() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const b of state) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
-  const size = Math.max(x1 - x0, y1 - y0) + 2;
+  const size = Math.max(x1 - x0, y1 - y0) + 1;   // まわりに 0.5 マスずつの余白
   return { x: (x0 + x1) / 2 - size / 2, y: (y0 + y1) / 2 - size / 2, size };
 }
 function applyCam() {
@@ -752,6 +785,7 @@ function draw() {
     const b = state[hl.bi];
     ctx.strokeStyle = ACCENT; ctx.lineWidth = 2;
     ctx.strokeRect(ox + b.x * cs + 1, oy + b.y * cs + 1, cs - 2, cs - 2);
+    if (hl === flick && flick.pv) drawPivot(flick.pv.px, flick.pv.py);   // 押しているあいだ、軸の角を見せる
   }
 
   // 動いているブロック
@@ -844,6 +878,7 @@ function firstStep(bi, m) {
   return [m.px + dx - b.x, m.py + dy - b.y];
 }
 
+// （以前の方式。いまは使っていない。dragMoveByArea を dragMove の代わりに呼べば戻せる）
 // ドラッグ：指の今の位置（押した所から見た向き）で手を選び、元のマスを出てからの距離で傾ける。
 //   押した所から見て 45° ずつの 8 つに分ける。分かれ目は上下左右と斜め。
 //   近いほうの上下左右 ＝ 1マス目に動く先、斜めに寄った側は「回り終わったとき、ブロックの辺が接する線」のある側
@@ -882,7 +917,7 @@ function pickMove(g, ang) {
   if (!best || (g.mids.length === 1 && bd > Math.PI / 2)) return null;
   return best.m;
 }
-function dragMove(fx, fy) {
+function dragMoveByArea(fx, fy) {
   const g = flick, b = state[g.bi];
   const dx = fx - g.sx, dy = fy - g.sy;
   if (Math.hypot(dx, dy) >= DRAG_MIN) {
@@ -894,6 +929,36 @@ function dragMove(fx, fy) {
   const out = Math.hypot(Math.max(0, b.x - fx, fx - (b.x + 1)), Math.max(0, b.y - fy, fy - (b.y + 1)));
   const p = g.m ? Math.min(1, out / DRAG_FULL) : 0;
   if (p > 0 && !(g.p > 0)) playPata(false);
+  g.p = p;
+  draw();
+}
+// ドラッグ（いまの方式）：押した所にいちばん近い「回せる角」を軸にし、指がその角のまわりを回った角度だけブロックを回す。
+//   時計回りに回せば時計回り、反対なら反対回り（その向きに回せなければ回らない）。90° 回すと回りきる。
+//   指を元の角度に戻せば 0°（離せばキャンセル）。軸の近く（PIVOT_NEAR）では角度が乱れるので動かさない
+const PIVOT_NEAR = 0.22;              // 軸からこれより近いと角度をはからない（マス）
+const PIVOT_DEAD = 4 * Math.PI / 180; // これより小さい角度は 0 とみなす
+function pickPivot(bi, fx, fy) {
+  let best = null, bd = Infinity;
+  for (const [px, py] of corners(state[bi])) {
+    const ms = movesAt(state, bi, px, py);
+    if (!ms.length) continue;
+    const d = Math.hypot(fx - px, fy - py);
+    if (d < bd) { bd = d; best = { px, py, ms }; }
+  }
+  return best;
+}
+function dragMove(fx, fy) {
+  const g = flick, rx = fx - g.pv.px, ry = fy - g.pv.py;
+  if (Math.hypot(rx, ry) < PIVOT_NEAR) return;
+  const a = Math.atan2(ry, rx);
+  if (g.a0 === null) g.a0 = a;   // 軸の近くを押したときは、離れた所から数える
+  let th = a - g.a0;
+  th = ((th + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;   // -180°〜180°
+  const old = g.m;
+  if (Math.abs(th) > Math.PI * 0.75 && old) { g.p = 1; draw(); return; }   // 回しすぎて裏側まで来ても、今の手のまま
+  g.m = Math.abs(th) < PIVOT_DEAD ? null : g.pv.ms.find(m => m.dir === (th > 0 ? 1 : -1)) || null;
+  const p = g.m ? Math.min(1, Math.abs(th) / QUARTER) : 0;
+  if (g.m && g.m !== old && p > 0) playPata(false);
   g.p = p;
   draw();
 }
@@ -922,10 +987,12 @@ cv.addEventListener('pointerdown', e => {
   const { fx, fy } = pointerCell(e);
   const bi = state.findIndex(b => b.x === Math.floor(fx) && b.y === Math.floor(fy));
   if (bi < 0) return;
-  // 押した位置は使わない。ドラッグの向きで手を選ぶ
+  // 押した所にいちばん近い回せる角が軸
   const ms = allMoves(bi);
   if (!ms.length) return;
-  flick = { bi, moves: ms, sx: fx, sy: fy, k: null, m: null, p: 0, done: false, id: e.pointerId };
+  const pv = pickPivot(bi, fx, fy);
+  const a0 = Math.hypot(fx - pv.px, fy - pv.py) >= PIVOT_NEAR ? Math.atan2(fy - pv.py, fx - pv.px) : null;
+  flick = { bi, moves: ms, sx: fx, sy: fy, k: null, m: null, p: 0, done: false, id: e.pointerId, pv, a0 };
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
   draw();
 });
@@ -1040,7 +1107,7 @@ function recordClear(ch, n) {
 }
 
 // ---- ステージ選択 ----
-// クリアした字の色：虹色 70%・文字の黒 30% を混ぜる。左上 (0,0) を 1 色目に、斜めに 1 段ずつ次の色
+// クリアした字の色：虹色 55%・文字の黒 45% を混ぜる（目標以下の手数なら 85%）。左上 (0,0) を 1 色目に、斜めに 1 段ずつ次の色
 // （6×6 なので右下まで 11 段。7 色をくり返す）
 const RAINBOW = ['#e60012', '#f39800', '#fff100', '#009944', '#0068b7', '#1d2088', '#920783'];
 function mix(a, b, t) {
@@ -1051,7 +1118,7 @@ function mix(a, b, t) {
 // 字のドット絵（6×6）を小さな canvas に描く。done ならクリアした色
 // ---- 選ぶ画面のタイトル ----
 // 5 字クリアするごとに、左から 1 文字ずつ虹色。ひらがなと同じく 1 ドットずつ塗る
-// （その文字の左上から (x+y) で斜めに 7 色、虹色70%・黒30%）。Yodaka の字をドットに読み取って canvas に描く
+// （その文字の左上から (x+y) で斜めに 7 色、虹色85%・黒15%）。Yodaka の字をドットに読み取って canvas に描く
 // 少しだけ太字（拡大したあとで、各ドットを右へ 1〜2px 太らせる）。1 ドットは 6px（48px の Yodaka と同じ）から、幅が足りれば 9px（1.5 倍）まで。
 // ただし表（五十音）が小さくなるなら大きくしない（fitSelect）
 const TITLE = 'PataKana', TITLE_DOT_MIN = 6, TITLE_DOT_MAX = 9;
@@ -1103,7 +1170,7 @@ function renderTitle(lit = titleLit) {
     c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.display = 'block';
     const g = c.getContext('2d'); g.scale(dpr, dpr);
     for (const { dx, dy, i } of bits) {
-      g.fillStyle = i < lit ? mix(KANA_PAL.fill[1], RAINBOW[(dx - left[i] + dy) % RAINBOW.length], 0.7) : SEL_INK;
+      g.fillStyle = i < lit ? mix(KANA_PAL.fill[1], RAINBOW[(dx - left[i] + dy) % RAINBOW.length], RAINBOW_MIX_BEST) : SEL_INK;
       g.fillRect(dx * dot, dy * dot, dot + bold, dot);
     }
     title.innerHTML = ''; title.appendChild(c);
@@ -1123,7 +1190,7 @@ function showClear(ch, n) {
     title.appendChild(sp);
   });
   const kana = document.getElementById('clearKana');
-  kana.innerHTML = ''; kana.appendChild(kanaCanvas(ch, true));
+  kana.innerHTML = ''; kana.appendChild(kanaCanvas(ch, true, n <= OPTIMAL[ch]));
   document.getElementById('clearInfo').textContent = `${n} moves`;
   document.getElementById('clearScore').textContent = `+${charScore(ch, n)}`;
   const box = document.getElementById('clear');
@@ -1172,12 +1239,16 @@ function playFanfare() {
   [523.25, 659.25, 783.99].forEach(f => tone(f, .24, 1.6, 0.035, 'triangle', 0, 0.08));
   [2349.3, 2793.8, 3136].forEach((f, i) => tone(f, .8 + i * .07, 0.4, 0.02));   // 最後にきらっと
 }
-const SEL_INK = '#3d4046';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
-function kanaCanvas(ch, done) {
+const SEL_INK = '#404040';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
+const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いていない字の背景（白より少し暗く）。目標以下で解いた字だけ白
+// 虹色の濃さ：ふだんは虹色55%・黒45%。目標の手数（OPTIMAL）以下で解いた字は虹色85%
+const RAINBOW_MIX = 0.55, RAINBOW_MIX_BEST = 0.85;
+const isBest = ch => ch in bestMoves && bestMoves[ch] <= OPTIMAL[ch];
+function kanaCanvas(ch, done, best = false) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
   KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
-    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], 0.7) : SEL_INK) : KANA_PAL.fill[0];
+    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : SEL_BG);
     g.fillRect(x, y, 1, 1);
   }));
   return c;
@@ -1186,7 +1257,7 @@ function pickButton(ch, done, onclick) {
   const b = document.createElement('button');
   b.className = 'pick' + (done ? ' done' : '');
   b.setAttribute('aria-label', ch + (done ? `（クリア ${bestMoves[ch]} 手）` : ''));
-  b.appendChild(kanaCanvas(ch, done));
+  b.appendChild(kanaCanvas(ch, done, isBest(ch)));
   b.onclick = onclick;
   return b;
 }
@@ -1198,13 +1269,15 @@ const isPortrait = () => innerHeight > innerWidth;
 // 字ごとの点数の一覧：あ から五十音の順に「字・手数/分母・点数」。まだクリアしていない字は「-」
 const scoresBox = document.getElementById('scores');
 function openScores() {
-  document.getElementById('scoresTotal').textContent = `Score ${totalScore()}`;
+  // 一番上は「点数の合計/最善の点数」。最善は、クリアした字をどれも目標の手数で解いたときの点数（1 字 20 点）
+  const best = Object.keys(bestMoves).filter(ch => ch in OPTIMAL).length * 20;
+  document.getElementById('scoresTotal').textContent = `Score ${totalScore()}/${best}`;
   const list = document.getElementById('scoresList');
   list.innerHTML = '';
   for (const ch of GOJUON.join('').replace(/ /g, '')) {
     const done = ch in bestMoves, row = document.createElement('div');
     row.className = 'scoreRow' + (done ? '' : ' none');
-    row.innerHTML = `<span class="ch">${ch}</span><span class="mv pix">${done ? bestMoves[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, bestMoves[ch]) : '-'}</span>`;
+    row.innerHTML = `<span class="ch">${ch}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? bestMoves[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, bestMoves[ch]) : '-'}</span>`;
     list.appendChild(row);
   }
   scoresBox.classList.add('show');
@@ -1288,7 +1361,7 @@ const APPS_ICON = [
 ];
 (() => {
   const g = document.querySelector('#appsBtn canvas').getContext('2d');
-  g.fillStyle = '#cfd2d7';   // 白に近い薄いグレー（背景 #f3f4f6 の上でうっすら見える）
+  g.fillStyle = '#d2d2d2';   // 白に近い薄いグレー（背景 #ececec の上でうっすら見える）
   APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
 })();
 const IS_JA = /^ja/i.test(navigator.language || '');
