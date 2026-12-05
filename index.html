@@ -33,11 +33,10 @@
   #app { margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; height: 100%; }
   #app.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 16px; }
   #app.wide #headRow { display: contents; }
-  #app.wide #headMain { flex: none; order: 0; width: 272px; }   /* 48px のタイトルが入る幅 */
+  #app.wide #headMain { flex: none; order: 0; width: 216px; }
   #app.wide #board { order: 1; }
   #app.wide #side { order: 2; }
   #app.wide #top { flex-direction: column; align-items: flex-start; }
-  header { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
   /* 上の段：左にタイトル・行・GOAL、右上に Menu・手数・Undo を縦に並べる */
   #headRow { display: flex; gap: 10px; align-items: flex-start; }
   #headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -49,12 +48,10 @@
   /* 説明文が入る幅がないとき（スマホの縦）は出さない。同じことは Menu の Manual にある */
   @media (max-width: 480px) { #help { display: none; } }
   h1 { margin: 0; font-size: 48px; font-weight: normal; }
-  /* 幅の狭い縦長の画面では、タイトルが右の Menu などと重ならないよう小さく */
-  @media (max-width: 600px) { #app:not(.wide) h1 { font-size: 32px; } }
   #info { font-size: 16px; white-space: pre; }
   #top { display: flex; gap: 10px; align-items: center; }
   #goalBox { background: #e1e3e7; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; }
-  #goalBox span { font-size: 24px; margin-bottom: 6px; }
+  #goalBox span { font-size: 36px; margin-bottom: 8px; }
   #help { font-size: 18px; line-height: 1.5; flex: 1; }
   #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #e1e3e7; border-radius: 8px; touch-action: none; display: block; }
   #app.wide #board { align-self: flex-start; }
@@ -83,7 +80,7 @@
   /* ステージ選択 */
   #select { position: fixed; inset: 0; background: #f3f4f6; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
   #select.show { display: flex; }
-  #select h1 { font-size: 48px; margin: 6px 0 3px; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
+  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #2e3036; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
     background: #e1e3e7; border-radius: 8px; }
@@ -176,9 +173,6 @@
 <div id="app">
   <div id="headRow">
     <div id="headMain">
-      <header>
-        <h1 class="pix">PataKana</h1>
-      </header>
       <div id="top">
         <div id="goalBox"><span class="pix">GOAL</span><canvas id="goal" width="120" height="120"></canvas></div>
         <div id="help">ブロックを回したい方へドラッグすると、<br>角を中心に90度回ります。</div>
@@ -195,7 +189,7 @@
 </div>
 <div id="select">
   <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
-  <h1 class="pix">PataKana</h1>
+  <h1 id="selTitle" class="pix" aria-label="PataKana"></h1>
   <div id="rowGrid"></div>
   <div id="selFoot"><button id="score" class="pix" aria-haspopup="dialog">Score 0</button><button id="selManual" class="pix" aria-haspopup="dialog">Manual</button></div>
   <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
@@ -789,22 +783,27 @@ function initAudio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
   if (actx && actx.state === 'suspended') actx.resume();
 }
+// やわらかい音だけ（ノイズは使わない）：正弦波・三角波に、立ち上がりと減衰をなだらかに付ける
+function tone(freq, at, dur, vol, type = 'sine', glide = 0, attack = 0.012) {
+  const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur * 0.6);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+// 鈴のような音：基音と、小さく 2 倍の音
+function bell(freq, at, dur, vol) { tone(freq, at, dur, vol); tone(freq * 2, at, dur * 0.6, vol * 0.25); }
+// 回りきったとき（strong）は「ポン」、傾き始め・手が切り替わったときは小さな「ぷ」
 function playPata(strong) {
   if (!actx) return;
-  const t = actx.currentTime;
-  // 「パタ」：短いノイズ＋低い音
-  const len = Math.floor(actx.sampleRate * 0.06), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-  const n = actx.createBufferSource(); n.buffer = buf;
-  const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = strong ? 1400 : 2200; f.Q.value = 1.2;
-  const g = actx.createGain(); g.gain.value = strong ? 0.5 : 0.2;
-  n.connect(f).connect(g).connect(actx.destination); n.start(t);
-  if (strong) {
-    const o = actx.createOscillator(), og = actx.createGain();
-    o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.08);
-    og.gain.setValueAtTime(0.35, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    o.connect(og).connect(actx.destination); o.start(t); o.stop(t + 0.12);
-  }
+  if (strong) { tone(660, 0, 0.18, 0.16, 'sine', 0.8); tone(330, 0, 0.2, 0.08, 'triangle', 0.85); }
+  else tone(990, 0, 0.07, 0.04, 'sine', 0.9);
+}
+// 問題を始めたとき：軽く「ポロン」と上がる 2 音
+function playStart() {
+  if (!actx) return;
+  bell(659.25, 0, 0.35, 0.07); bell(987.77, 0.09, 0.5, 0.07);
 }
 
 // ---- 操作 ----
@@ -1050,6 +1049,52 @@ function mix(a, b, t) {
   return 'rgb(' + A.map((v, i) => Math.round(v * (1 - t) + B[i] * t)).join(',') + ')';
 }
 // 字のドット絵（6×6）を小さな canvas に描く。done ならクリアした色
+// ---- 選ぶ画面のタイトル ----
+// 5 字クリアするごとに、左から 1 文字ずつ虹色。ひらがなと同じく 1 ドットずつ塗る
+// （その文字の左上から (x+y) で斜めに 7 色、虹色70%・黒30%）。Yodaka の字をドットに読み取って canvas に描く
+const TITLE = 'PataKana', TITLE_DOT = 6;   // 48px の Yodaka と同じ 1 ドット 6px
+let titleBits = null;
+function titleBitmap() {
+  const D = 10, fpx = 8 * D, c = document.createElement('canvas'), g = c.getContext('2d');
+  g.font = `${fpx}px Yodaka`;
+  const adv = [...TITLE].map(ch => g.measureText(ch).width);
+  const W = Math.ceil(adv.reduce((a, b) => a + b, 0)) + 4 * D, H = fpx * 2;
+  c.width = W; c.height = H;
+  g.font = `${fpx}px Yodaka`; g.textBaseline = 'top'; g.fillStyle = '#000'; g.fillText(TITLE, 2 * D, D);
+  const px = g.getImageData(0, 0, W, H).data, ink = (x, y) => px[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ink(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null;
+  const w = Math.round((x1 - x0 + 1) / D), h = Math.round((y1 - y0 + 1) / D);
+  const starts = []; let acc = 2 * D; for (const a of adv) { starts.push(acc); acc += a; }
+  const bits = [], left = TITLE.split('').map(() => Infinity);
+  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
+    const cx = x0 + dx * D + D / 2, cy = y0 + dy * D + D / 2;
+    if (!ink(cx, cy)) continue;
+    let i = starts.length - 1; while (i > 0 && cx < starts[i]) i--;
+    bits.push({ dx, dy, i }); left[i] = Math.min(left[i], dx);
+  }
+  return { w, h, bits, left };
+}
+function renderTitle(lit) {
+  const title = document.getElementById('selTitle');
+  const draw = () => {
+    if (!titleBits) titleBits = titleBitmap();
+    if (!titleBits) { title.textContent = TITLE; return; }
+    const { w, h, bits, left } = titleBits, c = document.createElement('canvas');
+    c.width = w; c.height = h; c.style.width = w * TITLE_DOT + 'px'; c.style.height = h * TITLE_DOT + 'px';
+    c.style.imageRendering = 'pixelated'; c.style.display = 'block';
+    const g = c.getContext('2d');
+    for (const { dx, dy, i } of bits) {
+      g.fillStyle = i < lit ? mix(KANA_PAL.fill[1], RAINBOW[(dx - left[i] + dy) % RAINBOW.length], 0.7) : SEL_INK;
+      g.fillRect(dx, dy, 1, 1);
+    }
+    title.innerHTML = ''; title.appendChild(c);
+  };
+  if (titleBits) draw();
+  else { title.textContent = TITLE; document.fonts.load('80px Yodaka').then(() => { draw(); if (document.getElementById('select').classList.contains('show')) sizeSelect(); }); }
+}
+
 // ---- クリアの画面 ----
 function showClear(ch, n) {
   const title = document.getElementById('clearTitle');
@@ -1102,23 +1147,20 @@ function startConfetti() {
   };
   requestAnimationFrame(loop);
 }
-// ファンファーレ：矩形波でド・ミ・ソ・ド〜
+// クリアの曲：さわやかに。鈴の音で駆け上がるアルペジオと、うしろにやわらかい和音（ド・ミ・ソ）
 function playFanfare() {
   if (!actx) return;
-  const t = actx.currentTime;
-  [[523.25, 0, .1], [659.25, .1, .1], [783.99, .2, .1], [1046.5, .3, .45], [783.99, .55, .08], [1046.5, .65, .6]].forEach(([f, st, len]) => {
-    const o = actx.createOscillator(), gn = actx.createGain();
-    o.type = 'square'; o.frequency.value = f;
-    gn.gain.setValueAtTime(0.0001, t + st); gn.gain.exponentialRampToValueAtTime(0.08, t + st + .01);
-    gn.gain.setValueAtTime(0.08, t + st + len * .7); gn.gain.exponentialRampToValueAtTime(0.0001, t + st + len);
-    o.connect(gn).connect(actx.destination); o.start(t + st); o.stop(t + st + len + .02);
-  });
+  [[1046.5, 0], [1318.5, .08], [1568, .16], [2093, .24], [1568, .4], [2093, .48], [2637, .56]].forEach(([f, st], i) =>
+    bell(f, st, i === 6 ? 1.2 : 0.6, i === 6 ? 0.07 : 0.06));
+  [523.25, 659.25, 783.99].forEach(f => tone(f, .24, 1.6, 0.035, 'triangle', 0, 0.08));
+  [2349.3, 2793.8, 3136].forEach((f, i) => tone(f, .8 + i * .07, 0.4, 0.02));   // 最後にきらっと
 }
+const SEL_INK = '#2e3036';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
 function kanaCanvas(ch, done) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
   KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
-    g.fillStyle = PIX[v] && done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], 0.7) : KANA_PAL.fill[PIX[v]];
+    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], 0.7) : SEL_INK) : KANA_PAL.fill[0];
     g.fillRect(x, y, 1, 1);
   }));
   return c;
@@ -1176,6 +1218,7 @@ function showSelect() {
     grid.appendChild(pickButton(ch, ch in bestMoves, () => startStage(i)));
   }
   document.getElementById('score').textContent = `Score ${totalScore()}`;
+  renderTitle(Math.floor(Object.keys(bestMoves).length / 5));
   document.getElementById('select').classList.add('show');
   sizeSelect();
 }
@@ -1204,6 +1247,7 @@ function startStage(i) {
   level = i;
   document.getElementById('select').classList.remove('show');
   newPuzzle();
+  initAudio(); playStart();
 }
 
 // ---- アプリ一覧へ移動するボタン（スタート画面の右上） ----
