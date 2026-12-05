@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<!--
+  PataKana
+  © 2026 daisuqe. All rights reserved.
+  本ゲーム（ソースコード、画像、文章を含む）の著作権は daisuqe が保有します。
+  無断での複製・改変・再配布・転載を禁じます。
+  Unauthorized copying, modification, redistribution, or reposting is prohibited.
+  詳しくは LICENSE を見てください。 / See LICENSE for details.
+-->
+<html lang="ja">
+<head>
+<meta name="author" content="daisuqe">
+<meta name="copyright" content="Copyright (c) 2026 daisuqe. All rights reserved.">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PataKana</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="PataKana">
+<style>
+  /* Yodaka（ドットフォント）：説明文以外の英語に使う。1ドット = 140/1000em（大文字と数字は高さ5ドット・幅4ドット、
+     左に半ドットの余白）。size-adjust で 8px のとき 1ドット = 1px。半ドットの余白がずれないよう、16px の倍数で使う */
+  @font-face { font-family: 'Yodaka'; src: url('yodaka.woff') format('woff'), url('yodaka.ttf') format('truetype'); font-display: block; size-adjust: 89.2857%; }
+  .pix { font-family: 'Yodaka', system-ui, sans-serif; -webkit-font-smoothing: none; font-smooth: never; letter-spacing: 0; }
+  /* 「あ行」はドット絵で描く（あ = パズルの字、行 = GYO）。1ドット = 2px */
+  .dotLabel { display: inline-flex; align-items: flex-end; gap: var(--dot, 2px); vertical-align: -3px; }
+  .dotLabel canvas { image-rendering: pixelated; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #f3f4f6; color: #0a0a0b;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  #app { max-width: 560px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; height: 100%; }
+  header { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
+  /* 上の段：左にタイトル・行・GOAL、右上に Menu・手数・Undo を縦に並べる */
+  #headRow { display: flex; gap: 10px; align-items: flex-start; }
+  #headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* 右上の4行は 1.5 倍の大きさで、間も広く */
+  #side { flex: none; width: 144px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  #side button { flex: none; padding: 12px 0; font-size: 24px; }
+  #moves, #side #info { font-size: 24px; text-align: center; white-space: nowrap; }
+  #side #info { --dot: 3px; }
+  #side #info .dotLabel { vertical-align: -4px; }
+  /* 説明文が入る幅がないとき（スマホの縦）は出さない。同じことは Menu の Manual にある */
+  @media (max-width: 480px) { #help { display: none; } }
+  h1 { margin: 0; font-size: 32px; font-weight: normal; }
+  #info { font-size: 16px; white-space: pre; }
+  #top { display: flex; gap: 10px; align-items: center; }
+  #goalBox { background: #e1e3e7; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; }
+  #goalBox span { font-size: 16px; margin-bottom: 4px; }
+  #help { font-size: 12px; line-height: 1.5; flex: 1; }
+  #board { width: 100%; aspect-ratio: 1 / 1; background: #e1e3e7; border-radius: 8px; touch-action: none; display: block; }
+  button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #d6d9de; color: #0a0a0b; cursor: pointer; }
+  button:active { background: #c3c7ce; }
+  button:disabled { opacity: .4; }
+  #clear { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); color: #fff; flex-direction: column; gap: 14px; }
+  #clear.show { display: flex; }
+  #clear h2 { margin: 0; font-size: 64px; font-weight: normal; color: #f6c431; }
+  #clearInfo { font-size: 16px; }
+  #clear button { flex: none; padding: 12px 40px; }
+  /* ステージ選択 */
+  #select { position: fixed; inset: 0; background: #f3f4f6; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
+  #select.show { display: flex; }
+  #select h1 { font-size: 48px; margin: 6px 0 3px; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
+  /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
+  #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
+    background: #e1e3e7; border-radius: 8px; }
+  .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
+  .pick:active { background: transparent; opacity: .7; }
+  .pick canvas { width: var(--glyph, 36px); height: var(--glyph, 36px); image-rendering: pixelated; display: block; }
+  /* 確認ダイアログ */
+  #confirm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; }
+  #confirm.show { display: flex; }
+  #confirmBox { background: #f3f4f6; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #confirmMsg { font-size: 15px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #confirmBtns { display: flex; gap: 10px; }
+  #confirmBtns button { flex: 1; padding: 12px 0; }
+  #confirmBtns button:focus-visible { outline: 3px solid #0a0a0b; outline-offset: 2px; }
+  #confirmYes { background: #0a0a0b; color: #fff; }
+  #confirmYes:active { background: #333336; }
+  /* アプリ一覧へ移動の確認：Yes と No を同じ大きさに */
+  #confirm.apps { background: rgba(0,0,0,.5); }
+  #confirm.apps #confirmBox { width: min(380px, calc(100% - 24px)); }
+  #confirm.apps #confirmBtns { justify-content: center; }
+  #confirm.apps #confirmBtns button { flex: none; width: 110px; height: 36px; padding: 0; box-sizing: border-box; }
+  /* スタート画面右上：アプリ一覧へ移動するボタン。絵は 6 割の大きさ（29px）で、白に近い薄いグレー。
+     押せる広さは 44px のまま、絵はその右上に寄せる */
+  #appsBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+    flex: none; width: 44px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-end; }
+  #appsBtn:hover { filter: brightness(.85); }
+  /* 幅の狭い画面では、タイトルが右上のボタンと重ならないよう、少し下げる */
+  @media (max-width: 440px) { #select { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }
+  /* 横向きの低い画面では、すき間を詰めて、9つのボタンと著作権を1画面に収める */
+  @media (max-height: 500px) {
+    #select { gap: 8px; padding-top: 8px; padding-bottom: 10px; }
+    #copyright { margin-top: -2px; }   /* Manual のすぐ下（並びのすき間が 8px なので） */
+    #select h1 { margin: 0 0 -2px; }
+  }
+  #appsBtn:active { background: none; }
+  #appsBtn:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
+  #appsBtn canvas { width: 29px; height: 29px; image-rendering: pixelated; display: block; }
+  /* 著作権の表示（スタート画面の一番下）と LICENSE の画面 */
+  /* スタート画面の一番下：Manual ボタン、その下に著作権 */
+  #selManual { flex: none; width: 160px; padding: 10px 0; }
+  #selManual:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
+  #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0b; opacity: .45; }
+  #copyright:hover, #copyright:focus-visible { opacity: .8; }
+  #copyright:focus-visible { outline: 2px solid #0a0a0b; }
+  #copyright:active { background: none; }
+  #license { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #license.show { display: flex; }
+  #licenseBox { background: #f3f4f6; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #licenseText { margin: 0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #licenseClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  /* ゲーム中の Menu の画面と、遊び方（Manual） */
+  #gameMenu, #manual { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #gameMenu.show, #manual.show { display: flex; }
+  #gameMenuBox { background: #f3f4f6; border-radius: 12px; padding: 20px; width: min(280px, 100%); display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #gameMenuBox button { flex: none; padding: 12px 0; }
+  #gameMenuBox button:focus-visible, #manualClose:focus-visible { outline: 3px solid #0a0a0b; outline-offset: 2px; }
+  #manualBox { background: #f3f4f6; border-radius: 12px; padding: 18px; width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #manualBox h2 { margin: 0; font-size: 16px; font-weight: normal; text-align: center; }
+  #manualText { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
+  #manualClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="headRow">
+    <div id="headMain">
+      <header>
+        <h1 class="pix">PataKana</h1>
+      </header>
+      <div id="top">
+        <div id="goalBox"><span class="pix">GOAL</span><canvas id="goal" width="120" height="120"></canvas></div>
+        <div id="help">ブロックを回したい方へはじくと、<br>角を軸に 90° だけパタンと回ります。</div>
+      </div>
+    </div>
+    <!-- 右上：Menu・行と何字目・手数・Undo を縦に並べる -->
+    <div id="side">
+      <button id="menu" class="pix">Menu</button>
+      <div id="info" class="pix"></div>
+      <div id="moves" class="pix">Moves 0</div>
+      <button id="undo" class="pix">Undo</button>
+    </div>
+  </div>
+  <canvas id="board"></canvas>
+</div>
+<div id="select">
+  <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
+  <h1 class="pix">PataKana</h1>
+  <div id="rowGrid"></div>
+  <button id="selManual" class="pix" aria-haspopup="dialog">Manual</button>
+  <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
+</div>
+<div id="license" role="dialog" aria-modal="true" aria-label="License">
+  <div id="licenseBox">
+    <pre id="licenseText"></pre>
+    <button id="licenseClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="gameMenu" role="dialog" aria-modal="true" aria-label="Menu">
+  <div id="gameMenuBox">
+    <button id="mReturn" class="pix">Return to Game</button>
+    <button id="mReset" class="pix">Reset</button>
+    <button id="mManual" class="pix">Manual</button>
+    <button id="mTop" class="pix">Return to Top</button>
+  </div>
+</div>
+<div id="manual" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+  <div id="manualBox">
+    <h2 id="manualTitle">遊び方</h2>
+    <ul id="manualText">
+      <li>ブロックは、田の字に色を塗った正方形です。</li>
+      <li>ブロックを回したい向きへはじくと、ほかのブロックと接している角を軸に、90° だけパタンと回ります。ブロックの模様も一緒に回ります。</li>
+      <li>はじく向きが斜め左か斜め右かで、回る向きが変わります（下にはじくとき、斜め左なら時計回り、斜め右なら反時計回り）。</li>
+      <li>回る先にブロックがあるときや、ブロックが離ればなれ（島が2つ以上）になるときは回りません。</li>
+      <li>GOAL と同じ絵になればクリア。場所はずれていてもかまいません。同じ模様のブロックは入れ替わってもかまいません。</li>
+      <li>字を選ぶと、その字の問題が始まります。クリアした字は虹色になります。</li>
+      <li>Undo で1手戻し、Reset で最初の形に戻ります。</li>
+    </ul>
+    <button id="manualClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirmMsg">
+  <div id="confirmBox">
+    <div id="confirmMsg"></div>
+    <div id="confirmBtns">
+      <button id="confirmNo" class="pix">No</button>
+      <button id="confirmYes" class="pix">Yes</button>
+    </div>
+  </div>
+</div>
+<div id="clear" class="pix"><h2>CLEAR!</h2><div id="clearInfo"></div><button id="next" class="pix">Next</button></div>
+
+<script>
+'use strict';
+// ---- 定数 ----
+// 答えはひらがな：文字の部分は明るめの紺、ほかは白
+const KANA_PAL = { fill: ['#ffffff', '#0a0a0b'], edge: 'rgba(0,0,0,.14)' };   // 文字の部分は画面の文字と同じ黒に近いグレー
+const ACCENT = '#3d5fd6';   // 盤の上の目印（つかんだブロック・行き先）の色
+let PAL = KANA_PAL;
+let GW = 9, GH = 9;                         // 盤のマス数
+// 点 (px,py) のまわりの4マス。時計回り順：左上・右上・右下・左下
+const AROUND = [[-1, -1], [0, -1], [0, 0], [-1, 0]];
+// ブロックの色の並び：[左上, 右上, 右下, 左下]
+
+// ---- 面（答えの絵）：ひらがな 45 字 ----
+// 6×6 ドット（2×2 ドットで1ブロック、3×3 = 9 ブロック）。難しさの順は あ〜ら の 9 行（や行は やゆよわを）、ん は を と同じくらい
+// （8×8・4×4 ブロックの字は 2026-12-05 にいったんやめた）
+const KANA = {   // _work/art/hiragana_6x6_v2.png から取り込み。N = 文字、W = 白
+  'あ': ['WWNWWW', 'NNNNNN', 'WWNWNW', 'WNNNNW', 'NWNNWN', 'WNNWWN'],
+  'い': ['WWWWWW', 'NWWWNW', 'NWWWWN', 'NWWWWN', 'NWWWWN', 'WNWWWW'],
+  'う': ['WNNNNW', 'WWWWWW', 'WNNNWW', 'WWWWNW', 'WWWWNW', 'WWNNWW'],
+  'え': ['WNNNWW', 'WWWWWW', 'NNNNNW', 'WWNNWW', 'WNWWNW', 'NWWWNN'],
+  'お': ['WWNWWN', 'NNNNWN', 'WWNWWW', 'WNNNNW', 'NWNWWN', 'WNNWNW'],
+  'か': ['WNWWNW', 'WNWWWN', 'NNNNWW', 'WNWWNW', 'WNWWNW', 'WNWWNW'],
+  'き': ['WNNNNN', 'WWWNWW', 'WNNNNN', 'WWWWNW', 'WNWWWW', 'WWNNWW'],
+  'く': ['WWWNWW', 'WWNWWW', 'WNWWWW', 'WNWWWW', 'WWNWWW', 'WWWNWW'],
+  'け': ['WWWWNW', 'NWNNNN', 'NWWWNW', 'NWWWNW', 'NWWWNW', 'WWNNWW'],
+  'こ': ['WNNNNW', 'WWWWNW', 'WWWWWW', 'WWWWWW', 'NWWWWW', 'WNNNNW'],
+  'さ': ['WWWNWW', 'NNNNNN', 'WWWNWW', 'NWNNWW', 'NWWWWW', 'WNNNNW'],
+  'し': ['WNWWWW', 'WNWWWW', 'WNWWWW', 'WNWWWW', 'WNWWWN', 'WWNNNW'],
+  'す': ['WWWNWW', 'NNNNNN', 'WNNNWW', 'WNWNWW', 'WNNNWW', 'WWWNWW'],
+  'せ': ['WNWWNW', 'NNNNNN', 'WNWWNW', 'WNWNNW', 'WNWWWW', 'WWNNNW'],
+  'そ': ['WNNNWW', 'WWNWWW', 'WNNNNW', 'NWWNWW', 'WWNWWW', 'WWWNNW'],
+  'た': ['WNWWWW', 'NNNNWW', 'WNWWWW', 'WNWNNN', 'WNWWWW', 'WNWNNN'],
+  'ち': ['WWNWWW', 'WNNNNW', 'WWNWWW', 'WWNNNW', 'WWWWWN', 'WWNNNW'],
+  'つ': ['WWWWWW', 'NNNNWW', 'WWWWNW', 'WWWWWN', 'WWWWNW', 'WWNNWW'],
+  'て': ['NNNNNW', 'WWWNWW', 'WWNWWW', 'WNWWWW', 'WNWWWW', 'WWNNNW'],
+  'と': ['WWNWWW', 'WWNWNN', 'WWNNWW', 'WNWWWW', 'WNWWWW', 'WWNNNN'],
+  'な': ['WNWWWN', 'NNNNWW', 'WNWWNW', 'NWNNNN', 'NWNWNW', 'WWNNNW'],
+  'に': ['NWWWWW', 'NWNNNN', 'NWWWWN', 'NWWWWW', 'NWNWWW', 'NWWNNN'],
+  'ぬ': ['WNWNWW', 'WNNNNW', 'NNWNWN', 'NWNWWN', 'NNWNNN', 'WWWNNN'],
+  'ね': ['WNWWWW', 'NNWNWW', 'WNNWNW', 'NNWWNW', 'WNWNNN', 'WNWNNW'],
+  'の': ['WWWWWW', 'WNNNNW', 'NWNWWN', 'NWNWWN', 'NWNWWN', 'WNNWWN'],
+  'は': ['WWWWNW', 'NWNNNN', 'NWWWNW', 'NWNNNN', 'NWNWNW', 'NWNNNW'],
+  'ひ': ['WWWWWW', 'NNWWNN', 'WNWWNW', 'WNWWNW', 'WNWWNW', 'WWNNWW'],
+  'ふ': ['WNNNWW', 'WWWWNW', 'WWNWWW', 'NWWNWN', 'NWWNWN', 'WWNNWW'],
+  'へ': ['WWWWWW', 'WWNWWW', 'WNWNWW', 'NWWWNW', 'WWWWWN', 'WWWWWW'],
+  'ほ': ['NWNNNN', 'NWWWNW', 'NWNNNN', 'NWWWNW', 'NWNNNN', 'NWNNNW'],
+  'ま': ['WNNNNN', 'WWWNWW', 'WNNNNN', 'WWWNWW', 'WNNNNW', 'WNNNWN'],
+  'み': ['WWWWWW', 'NNNWNW', 'WWNWNW', 'WNNNNN', 'NWNWNW', 'WNWWNW'],
+  'む': ['WNWWNW', 'NNNWWN', 'WNWWWW', 'NNWWWN', 'NNWWWN', 'WWNNNW'],
+  'め': ['WNWNWW', 'WNNNNW', 'NNWNWN', 'NWNWWN', 'NNWWWN', 'WWWWNW'],
+  'も': ['WWNWWW', 'WNNNWW', 'WWNWWW', 'WNNNWW', 'WWNWWN', 'WWWNNW'],
+  'や': ['WNWNWW', 'NNNNNW', 'WNWNWN', 'WNWWWN', 'WNWWNW', 'WNWWWW'],
+  'ゆ': ['WWWNWW', 'NWNNNW', 'NNWNWN', 'NWWNWN', 'WWNNNW', 'WWWNWW'],
+  'よ': ['WWWNWW', 'WWWNNN', 'WWWNWW', 'WNNNNN', 'NWWNWW', 'WNNNWW'],
+  'ら': ['WNNNWW', 'WWWWWW', 'WNWWWW', 'WNNNWW', 'WWWWNW', 'WNNNWW'],
+  'り': ['NWWWNW', 'NWWWNW', 'NNWWNW', 'NWWWNW', 'WWWNWW', 'WNNWWW'],
+  'る': ['WNNNNW', 'WWNNWW', 'WNNNNW', 'NWWWWN', 'WWNNWN', 'WWNNNW'],
+  'れ': ['WNWWWW', 'NNWNNW', 'WNNWNW', 'NNWWNW', 'WNWWNW', 'WNWWNN'],
+  'ろ': ['WNNNNW', 'WWNNWW', 'WNNNNW', 'NWWWWN', 'WWWWWN', 'WWNNNW'],
+  'わ': ['WNWWWW', 'WNWNNW', 'NNNWWN', 'WNWWWN', 'NNWWWN', 'WNWWNW'],
+  'を': ['WNNNNW', 'WWNWWW', 'WNNNWW', 'NWWNNN', 'WWNWWW', 'WWWNNN'],
+  'ん': ['NWWWWW', 'NWWWWW', 'NWWWWW', 'NNNWWW', 'NWNWWN', 'NWWNNW'],
+};
+// 「行」の 7×7 ドット絵（N = 文字。6×6 では描けないので 7×7）。1 字ずつ遊ぶようにしたので、今は使っていない
+const GYO = ['WWNWNNN', 'NNWWWWW', 'WWNWNNN', 'NNWWWNW', 'WNWWWNW', 'WNWWWNW', 'WNWWNNW'];
+// ドット絵を、文字の部分だけ画面の文字色で塗った小さな canvas にする（白は透明）。
+// 見た目の大きさは 1ドット = --dot（CSS）
+function dotCanvas(rows) {
+  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+  c.style.width = `calc(var(--dot, 2px) * ${c.width})`; c.style.height = `calc(var(--dot, 2px) * ${c.height})`;
+  const g = c.getContext('2d'); g.fillStyle = '#0a0a0b';
+  rows.forEach((row, y) => [...row].forEach((v, x) => { if (v === 'N') g.fillRect(x, y, 1, 1); }));
+  return c;
+}
+const KANA_ROWS = [{ name: 'あ', chars: 'あいうえお' }, { name: 'か', chars: 'かきくけこ' }, { name: 'さ', chars: 'さしすせそ' }, { name: 'た', chars: 'たちつてと' }, { name: 'な', chars: 'なにぬねの' }, { name: 'は', chars: 'はひふへほ' }, { name: 'ま', chars: 'まみむめも' }, { name: 'や', chars: 'やゆよわを' }, { name: 'ら', chars: 'らりるれろ' }];
+
+// ステージ：行 row（あ=0 … ら=8）と段 col（0〜4）。d が大きいほど難しい（あ行から離れるほど、下の段ほど）
+const LEVELS = [];
+KANA_ROWS.forEach((row, r) => [...row.chars].forEach((ch, c) => LEVELS.push({ name: ch, row: r, col: c, d: r * 5 + c, pic: KANA[ch] })));
+LEVELS.push({ name: 'ん', row: 7, col: 5, d: 39, pic: KANA['ん'] });   // ん は を と同じ難しさ
+const MAX_D = KANA_ROWS.length * 5 - 1;
+const PIX = { R: 0, Y: 1, G: 2, B: 3, W: 0, K: 1, N: 1 };
+
+// 面のドット絵（shape + pat の面もドット絵に直す）
+function levelPixels(lv) {
+  if (lv.pic) return lv.pic;
+  const rows = [];
+  lv.shape.forEach((row, y) => {
+    for (let dy = 0; dy < 2; dy++) {
+      let line = '';
+      [...row].forEach((ch, x) => { for (let dx = 0; dx < 2; dx++) line += ch === '#' ? lv.pat(x * 2 + dx, y * 2 + dy) : '.'; });
+      rows.push(line);
+    }
+  });
+  return rows;
+}
+
+// ---- 基本 ----
+const rotColors = (c, k) => { k = ((k % 4) + 4) % 4; const r = []; for (let i = 0; i < 4; i++) r[(i + k) % 4] = c[i]; return r; };
+const key = (x, y) => x + ',' + y;
+const inBoard = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH;
+const clone = s => s.map(b => ({ x: b.x, y: b.y, c: b.c.slice() }));
+
+function picKey(s) {   // 位置をずらしても同じ絵なら同じ値
+  let mx = Infinity, my = Infinity;
+  for (const b of s) { mx = Math.min(mx, b.x); my = Math.min(my, b.y); }
+  return s.map(b => (b.x - mx) + ',' + (b.y - my) + ':' + b.c.join('')).sort().join('|');
+}
+function occOf(s, skip) { const o = new Set(); s.forEach((b, i) => { if (i !== skip) o.add(key(b.x, b.y)); }); return o; }
+
+// ブロック bi を点 (px,py) を軸に dir(+1 時計回り / -1 反時計回り) に 90° だけ回す。
+// 軸の角でほかのブロックに接していること、回る先が空いていること、回したあとも全部のブロックが
+// つながっている（島が分かれない）ことが条件。打てなければ null
+function moveOf(s, bi, px, py, dir) {
+  const b = s[bi];
+  const i = AROUND.findIndex(([dx, dy]) => b.x === px + dx && b.y === py + dy);
+  if (i < 0) return null;
+  const occ = occOf(s, bi);
+  let touch = false;
+  for (let j = 1; j <= 3; j++) { const [dx, dy] = AROUND[(i + j) % 4]; if (occ.has(key(px + dx, py + dy))) touch = true; }
+  if (!touch) return null;  // 角でほかのブロックに接していない
+  const [dx, dy] = AROUND[(i + dir + 4) % 4];
+  const x = px + dx, y = py + dy;
+  if (!inBoard(x, y) || occ.has(key(x, y))) return null;   // 回る先にブロックがある
+  const m = { bi, px, py, dir, steps: 1, x, y, c: rotColors(b.c, dir) };
+  if (!connected(applyMove(s, m))) return null;            // 島が分かれる
+  return m;
+}
+function movesAt(s, bi, px, py) { return [1, -1].map(d => moveOf(s, bi, px, py, d)).filter(Boolean); }
+function corners(b) { return [[b.x, b.y], [b.x + 1, b.y], [b.x + 1, b.y + 1], [b.x, b.y + 1]]; }
+function applyMove(s, m) { const t = clone(s); t[m.bi] = { x: m.x, y: m.y, c: m.c }; return t; }
+
+// 全部のブロックが1つの島か。角だけで接しているものも同じ島とみなす
+// （辺だけだと、答えの 4×4 の正方形から 90° 回すと必ず島が分かれ、答えが作れないため）
+function connected(s) {
+  const occ = new Map(s.map((b, i) => [key(b.x, b.y), i]));
+  const seen = new Set([0]), st = [0];
+  while (st.length) {
+    const b = s[st.pop()];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const j = occ.get(key(b.x + dx, b.y + dy));
+      if (j !== undefined && !seen.has(j)) { seen.add(j); st.push(j); }
+    }
+  }
+  return seen.size === s.length;
+}
+
+// 1手前になりうる状態をすべて求める（答えから逆にたどって問題を作るため）
+function prevStates(s) {
+  const res = [];
+  s.forEach((b, bi) => {
+    const occ = occOf(s, bi);
+    for (const [px, py] of corners(b)) {
+      const i = AROUND.findIndex(([dx, dy]) => b.x === px + dx && b.y === py + dy);
+      for (const d of [1, -1]) {
+        const [dx, dy] = AROUND[(i - d + 4) % 4];      // そこから d の向きに 90° 回すと今の場所に来る
+        const x = px + dx, y = py + dy;
+        if (!inBoard(x, y) || occ.has(key(x, y))) continue;
+        const t = clone(s); t[bi] = { x, y, c: rotColors(b.c, -d) };
+        if (!connected(t)) continue;
+        const m = moveOf(t, bi, px, py, d);
+        if (m && m.x === b.x && m.y === b.y) res.push(t);
+      }
+    }
+  });
+  return res;
+}
+
+function buildTarget(lv) {
+  const px = levelPixels(lv);
+  const h = px.length / 2, w = px[0].length / 2;
+  const ox = Math.floor((GW - w) / 2), oy = Math.floor((GH - h) / 2);
+  const s = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const q = [px[y * 2][x * 2], px[y * 2][x * 2 + 1], px[y * 2 + 1][x * 2 + 1], px[y * 2 + 1][x * 2]];  // 左上・右上・右下・左下
+    const n = q.filter(ch => ch === '.').length;
+    if (n === 4) continue;
+    if (n > 0) console.error(`${lv.name}: (${x},${y}) のブロックに . が混ざっています`);
+    s.push({ x: ox + x, y: oy + y, c: q.map(ch => PIX[ch] ?? 0) });
+  }
+  return s;
+}
+
+// くずしに使う乱数。字ごとに決まった Seed から作るので、同じ字は毎回同じくずしになる
+const SCRAMBLE_SEED = 'PataPict-1';   // くずしを作ったときの Seed（START_DATA と合わせるため、名前を変えてもそのまま）
+let rnd = Math.random;
+function seededRandom(str) {
+  let h = 2166136261;                       // 文字列 → 32bit（FNV-1a）
+  for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return () => {                            // mulberry32
+    h = (h + 0x6D2B79F5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function scramble(target, steps) {
+  const goal = picKey(target);
+  for (let tries = 0; tries < 200; tries++) {
+    let s = clone(target);
+    const seen = new Set([picKey(s)]);
+    let ok = true;
+    for (let n = 0; n < steps; n++) {
+      const cand = prevStates(s).filter(t => connected(t) && !seen.has(picKey(t)));
+      if (!cand.length) { ok = false; break; }
+      s = cand[Math.floor(rnd() * cand.length)];
+      seen.add(picKey(s));
+    }
+    if (ok && picKey(s) !== goal) return s;
+  }
+  return clone(target);
+}
+
+// ---- ゲームの状態 ----
+let level = 0, target, start, state, history, moves, sel = null, anim = null, cleared = false;
+
+// ---- 難しさ ----
+// 必要な手数の下限。1手で動くのは1枚だけで、隣のマスへ1つ・向きは 90° だけ変わるので、
+// ブロックごとに「行き先までの距離」と「向きのずれ」の大きい方（偶奇もそろえる）が要る。
+// どのブロックをどのマスに入れるか（同じ模様は入れ替わってよい）は、合計がいちばん小さくなる組み合わせ。
+// 答えの絵をどこに置くかも、いちばん小さくなる所
+function moveCost(b, x, y, tc) {
+  const d = Math.abs(b.x - x) + Math.abs(b.y - y);
+  let best = Infinity;
+  for (let k = 0; k < 4; k++) {
+    if (rotColors(b.c, k).join('') !== tc) continue;
+    const r = Math.min(k, 4 - k);
+    if (r % 2 !== d % 2) continue;      // 1手ごとに位置と向きの偶奇が一緒に変わるので、合わない組み合わせは無理
+    best = Math.min(best, Math.max(d, r));
+  }
+  return best;
+}
+// 割り当て問題（ハンガリー法）。a[i][j] の i ごとに別の j を選んだ合計の最小
+function minAssign(a) {
+  const n = a.length, INF = 1e9, u = new Array(n + 1).fill(0), v = new Array(n + 1).fill(0), p = new Array(n + 1).fill(0), way = new Array(n + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i; let j0 = 0; const minv = new Array(n + 1).fill(INF), used = new Array(n + 1).fill(false);
+    do {
+      used[j0] = true; const i0 = p[j0]; let delta = INF, j1 = 0;
+      for (let j = 1; j <= n; j++) if (!used[j]) {
+        const cur = Math.min(a[i0 - 1][j - 1], 1e6) - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= n; j++) if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  let sum = 0; for (let j = 1; j <= n; j++) sum += Math.min(a[p[j] - 1][j - 1], 1e6);
+  return sum;
+}
+function lowerBound(s, t) {
+  const tc = t.map(b => b.c.join(''));
+  let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity, tx0 = Infinity, ty0 = Infinity;
+  for (const b of s) { sx0 = Math.min(sx0, b.x); sy0 = Math.min(sy0, b.y); sx1 = Math.max(sx1, b.x); sy1 = Math.max(sy1, b.y); }
+  for (const b of t) { tx0 = Math.min(tx0, b.x); ty0 = Math.min(ty0, b.y); }
+  let best = Infinity;
+  for (let ox = sx0 - 2; ox <= sx1 + 2; ox++) for (let oy = sy0 - 2; oy <= sy1 + 2; oy++) {
+    const a = s.map(b => t.map((c, j) => moveCost(b, c.x - tx0 + ox, c.y - ty0 + oy, tc[j])));
+    best = Math.min(best, minAssign(a));
+  }
+  return best;
+}
+
+// 難しさ d（0〜MAX_D）に合った問題を作る。
+// 崩す手数を増やし、「必要な手数の下限」が目安 want に近いものを選ぶ（あ 7 手 → ろ 14 手）
+// 時間ではなく回数で区切る（時間で区切ると、端末の速さでくずしが変わるため）
+const MAKE_TRIES = 200;
+// あ行・か行・さ行（d = 0〜14）は、だんだん難しくなる入門。あ はチュートリアルで2手ほど。
+// た行からは今までどおり（目安 9 手 → ろ 14 手）
+const EASY_WANT = [2, 3, 3, 4, 4,  5, 5, 5, 6, 6,  7, 7, 8, 8, 8];
+function makeStart(target, d, seed) {
+  rnd = seededRandom(SCRAMBLE_SEED + ':' + seed);
+  const easy = d < EASY_WANT.length;
+  const want = easy ? EASY_WANT[d] : Math.round(7 + 7 * d / MAX_D);
+  const steps = easy ? Math.max(want + 1, Math.round(want * 1.5)) : Math.round(15 + 65 * d / MAX_D);   // 入門はくずす手数も少なく
+  let best = null, bestErr = Infinity;
+  for (let i = 0; i < MAKE_TRIES; i++) {
+    const s = scramble(target, steps);
+    const h = lowerBound(s, target);
+    const err = h >= want ? h - want : (want - h) * 3;   // 目安より簡単なのは避ける
+    if (err < bestErr) { bestErr = err; best = s; }
+    if (err === 0) break;
+  }
+  return best;
+}
+
+// 各字のくずし（固定）。makeStart(target, lv.d, lv.name) で作ったもの（1手 = 90°、島が分かれない手だけ）を、そのままデータにした。
+// わ・を・ん は手数を指定して作ったもの（下のそれぞれの行に書いた）。
+// 3×3 = 9 ブロック。1ブロック = 「x,y,色4つ（左上・右上・右下・左下、0=白 1=黒）」。作り直すときは makeStart で作って、ここを置き換える
+const START_DATA = {
+  あ: '17,18,0110 19,18,1011 20,18,0011 18,19,0010 19,19,1011 20,19,1001 18,21,0101 19,21,1011 20,20,0110',
+  い: '17,18,0010 19,18,0000 21,18,1000 18,19,1001 19,19,0000 20,19,0110 18,20,1010 19,21,0000 20,20,0100',
+  う: '18,19,0010 19,18,1100 20,18,1000 17,19,0010 19,19,1100 20,19,0001 18,20,0000 19,20,0011 20,21,0100',
+  え: '18,18,0100 19,18,1100 20,18,0000 18,19,1100 20,19,1111 21,19,0001 18,21,1010 19,20,0000 21,20,0111',
+  お: '19,18,1001 20,17,1011 20,18,0110 18,19,0010 19,19,1011 20,19,0001 18,20,1010 19,21,0011 20,20,0101',
+  か: '18,18,0110 21,18,0000 20,17,0101 18,19,1110 19,19,1100 20,19,0001 19,20,0011 18,21,0000 20,20,1001',
+  き: '17,18,1000 19,17,0111 20,18,1100 18,19,0100 20,19,0110 20,20,1110 18,20,0100 19,20,0011 21,19,0000',
+  く: '19,18,0000 19,17,1010 20,17,0000 18,19,0110 19,19,0000 21,19,0000 18,21,0000 19,21,0101 20,20,0000',
+  け: '18,19,0010 19,18,0011 20,18,1011 17,20,1001 19,19,0000 21,19,1100 18,20,1000 21,20,1100 20,21,0100',
+  こ: '18,18,0100 20,18,1001 20,17,0011 17,19,0000 19,19,0000 20,21,0000 18,20,1010 20,20,1001 21,20,0010',
+  さ: '18,18,0011 19,17,1011 21,18,1001 18,19,0001 20,18,0111 20,19,0000 18,20,1010 21,20,1100 20,21,1000',
+  し: '20,18,1001 19,17,0000 20,17,0000 18,19,0110 19,19,0000 21,20,0000 18,20,0100 19,20,0011 20,21,1010',
+  す: '16,18,1100 19,18,0111 21,18,1001 17,19,1100 17,20,0111 20,19,0000 18,21,0010 19,20,1110 20,20,0000',
+  せ: '18,19,1110 20,17,0011 20,18,1011 17,18,0110 19,19,0010 20,19,0110 18,20,0100 19,20,0011 21,20,0010',
+  そ: '18,18,0100 20,17,1101 19,18,0000 18,19,0101 19,19,1110 21,18,0010 19,20,0000 18,20,0101 20,19,1000',
+  た: '17,18,1110 20,17,0011 20,20,0000 18,17,1001 19,18,0001 20,19,0011 18,20,0110 19,20,0010 20,21,1001',
+  ち: '18,19,0001 17,18,1011 20,19,1000 19,19,0000 19,21,1110 21,18,0100 18,20,0000 19,20,1100 20,20,0101',
+  つ: '18,18,0011 18,17,0011 19,18,0000 17,18,0000 21,20,0000 20,19,1010 18,20,0000 19,21,1001 20,21,0100',
+  て: '16,19,1001 17,18,1011 18,18,1000 16,18,0100 19,18,0001 19,19,0000 18,21,1000 18,20,1001 16,20,0100',
+  と: '18,17,0000 19,18,0110 20,20,1100 19,20,0010 20,18,1100 21,19,0000 18,19,0010 19,17,1001 21,20,1001',
+  な: '19,19,1101 19,18,0011 21,18,0010 18,19,0101 17,19,0011 20,18,0111 19,21,0010 18,20,0111 21,19,0110',
+  に: '17,18,0011 17,19,1001 19,18,0110 16,20,0011 18,20,0000 19,19,1000 17,20,0011 19,20,1010 20,20,0011',
+  ぬ: '19,18,1100 20,17,0111 21,20,0010 18,19,1101 19,19,0101 22,19,1001 18,21,1001 20,19,1001 19,20,1111',
+  ね: '18,18,0111 18,19,0010 20,18,0000 17,19,1011 20,17,0001 20,20,0011 19,19,0110 21,19,0011 19,20,1011',
+  の: '20,17,0100 20,19,1100 21,16,0010 19,16,1001 21,17,1001 22,18,0011 20,18,1010 19,18,0110 21,20,1100',
+  は: '18,16,0100 18,17,1100 18,18,1110 18,19,0110 19,19,1100 20,19,1011 18,20,1001 19,21,1101 21,18,0011',
+  ひ: '18,18,1100 18,19,0000 21,18,0110 17,18,1001 19,20,0000 20,20,0011 18,20,0100 17,21,1001 20,19,0001',
+  ふ: '18,17,0010 19,17,1001 20,18,0001 17,19,1000 20,21,0101 21,20,0010 18,20,0010 19,21,1110 21,19,0100',
+  へ: '18,19,0000 19,20,0100 21,19,0000 16,19,0101 20,19,1000 20,20,0010 18,18,0000 17,20,0000 20,21,0010',
+  ほ: '18,18,1001 18,17,0011 19,18,1011 17,19,0011 19,20,1001 19,19,1110 20,20,0110 18,19,1111 21,21,1101',
+  ま: '17,18,1000 19,17,1101 20,17,1001 17,17,1000 19,18,0111 19,21,1001 18,17,0011 18,20,1111 18,19,0101',
+  み: '19,17,0011 18,18,1000 20,20,0001 18,20,0100 19,20,0111 21,19,0111 18,19,0101 22,20,0100 20,19,0011',
+  む: '19,16,1011 19,17,0010 22,17,0101 19,20,1101 20,17,0000 20,19,0010 19,21,0011 19,19,0110 21,18,1010',
+  め: '18,19,1100 18,20,1110 19,19,0001 16,21,1101 20,20,0101 21,19,0011 17,21,1100 19,21,0000 21,21,0101',
+  も: '16,18,0010 21,19,0111 22,18,0000 17,19,0001 18,18,1110 20,19,0000 18,21,0000 19,20,1010 18,20,0101',
+  や: '17,18,1011 19,19,1110 20,21,1000 18,18,0011 18,19,0010 19,21,0011 18,21,0011 18,20,0000 19,22,0001',
+  ゆ: '17,20,1000 20,20,1011 21,18,1000 18,19,0111 18,21,0011 19,22,1001 18,22,0000 19,21,0111 20,19,0100',
+  よ: '18,19,0000 20,18,1100 20,17,1001 19,18,0010 22,19,1011 21,20,0011 18,20,1010 20,19,1101 19,19,0000',
+  わ: '18,19,1100 18,17,0010 20,19,1000 16,21,1110 19,16,0100 21,18,1001 17,20,1101 19,18,0000 20,18,0101',   // 下限 18 手（指定）
+  を: '17,18,1000 20,17,0111 17,17,0010 19,18,0101 20,19,1101 19,16,0011 20,21,0000 18,18,0101 20,20,0011',   // 下限 20 手（指定）
+  ら: '19,17,0001 19,19,0110 20,18,0000 17,19,0011 18,20,1100 20,20,0000 17,21,0010 19,21,1001 21,17,0010',
+  り: '18,19,1100 18,18,0000 20,17,1100 19,19,1011 20,18,0000 19,17,1100 18,20,1000 19,21,1010 20,22,0000',
+  る: '18,20,0100 20,18,1111 21,20,0100 19,19,1010 19,20,1001 20,19,1010 16,19,0000 17,20,1111 21,21,0101',
+  れ: '20,18,0111 19,19,0001 21,19,0100 22,18,1110 19,21,0010 20,19,1001 18,18,0110 19,20,0000 20,21,1101',
+  ろ: '19,19,0100 18,19,1111 21,21,0010 17,20,0101 16,19,0110 20,19,1010 18,21,0000 19,21,1001 20,21,1010',
+  ん: '20,20,0110 19,20,0000 18,20,0000 20,19,1110 19,19,0100 18,19,0000 20,18,0110 19,18,1010 18,18,0101',   // 字ごと 180°（位置も向きも）。下限 22 手、見つかった解 42 手
+};
+function startFromData(str) {
+  return str.split(' ').map(t => { const [x, y, c] = t.split(','); return { x: +x, y: +y, c: [...c].map(Number) }; });
+}
+
+function newPuzzle() {
+  const lv = LEVELS[level];
+  PAL = KANA_PAL;
+  const px = levelPixels(lv);
+  GW = GH = 40;   // 盤の端には実際は届かない広さ（見える範囲は駒に合わせてズームする）
+  target = buildTarget(lv);
+  start = START_DATA[lv.name] ? startFromData(START_DATA[lv.name]) : makeStart(target, lv.d, lv.name);
+  resetPuzzle();
+  resize();
+}
+function resetPuzzle() {
+  state = clone(start); history = []; moves = 0; sel = null; anim = null; flick = null; hover = null; cleared = false;
+  document.getElementById('clear').classList.remove('show');
+  updateInfo(); drawGoal(); setCamera(false);
+}
+function updateInfo() {
+  const lv = LEVELS[level];
+  const info = document.getElementById('info');
+  info.textContent = '';
+  const label = document.createElement('span'); label.className = 'dotLabel';
+  label.setAttribute('aria-label', lv.name);
+  label.append(dotCanvas(KANA[lv.name]));
+  info.append(label);
+  document.getElementById('moves').textContent = `Moves ${moves}`;
+  document.getElementById('undo').disabled = history.length === 0;
+}
+
+// ---- 描画 ----
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const gcv = document.getElementById('goal'), gctx = gcv.getContext('2d');
+let cs = 40, ox = 0, oy = 0;
+
+// ---- 見える範囲（カメラ）：駒の範囲に、周りを1マスずつ足した正方形を盤いっぱいに映す ----
+let cam = { x: 0, y: 0, size: 9 };
+function camTarget() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of state) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
+  const size = Math.max(x1 - x0, y1 - y0) + 2;
+  return { x: (x0 + x1) / 2 - size / 2, y: (y0 + y1) / 2 - size / 2, size };
+}
+function applyCam() {
+  cs = Math.floor(Math.min(cv.width, cv.height) / cam.size);
+  ox = Math.round(cv.width / 2 - (cam.x + cam.size / 2) * cs);
+  oy = Math.round(cv.height / 2 - (cam.y + cam.size / 2) * cs);
+}
+let camAnim = 0;
+// animated なら 0.3 秒かけてなめらかに動かす
+function setCamera(animated) {
+  const to = camTarget();
+  const id = ++camAnim;
+  if (!animated) { cam = to; applyCam(); draw(); return; }
+  const from = { ...cam }, t0 = performance.now();
+  const loop = () => {
+    if (id !== camAnim) return;
+    const k = Math.min(1, (performance.now() - t0) / 300), e = 1 - Math.pow(1 - k, 3);
+    cam = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, size: from.size + (to.size - from.size) * e };
+    applyCam(); draw();
+    if (k < 1) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  applyCam();
+  const g = 120 * dpr; gcv.width = g; gcv.height = g; gcv.style.width = gcv.style.height = '120px';
+  drawGoal(); draw();
+}
+
+function drawBlock(c, x, y, size, colors, alpha = 1) {
+  // 継ぎ目が出ないよう、少し重ねて塗る
+  const h = Math.round(size / 2), r = size - h, o = 0.5;
+  c.globalAlpha = alpha;
+  c.fillStyle = PAL.fill[colors[0]]; c.fillRect(x, y, h + o, h + o);
+  c.fillStyle = PAL.fill[colors[1]]; c.fillRect(x + h, y, r, h + o);
+  c.fillStyle = PAL.fill[colors[2]]; c.fillRect(x + h, y + h, r, r);
+  c.fillStyle = PAL.fill[colors[3]]; c.fillRect(x, y + h, h + o, r);
+  const lw = Math.max(1, Math.round(size / 24));
+  c.strokeStyle = PAL.edge; c.lineWidth = lw;
+  c.strokeRect(x + lw / 2, y + lw / 2, size - lw, size - lw);
+  c.globalAlpha = 1;
+}
+
+function drawGoal() {
+  if (!target) return;
+  const W = gcv.width;
+  gctx.clearRect(0, 0, W, W);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of target) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
+  const s = Math.floor(W / Math.max(x1 - x0, y1 - y0));
+  const gx = (W - s * (x1 - x0)) / 2, gy = (W - s * (y1 - y0)) / 2;
+  for (const b of target) drawBlock(gctx, gx + (b.x - x0) * s, gy + (b.y - y0) * s, s, b.c);
+}
+
+function draw() {
+  if (!state) return;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  // ブロック（動いているものは最後に上へ描く）
+  const moving = anim ? anim.bi : -1;
+  state.forEach((b, i) => {
+    if (i === moving) return;
+    drawBlock(ctx, ox + b.x * cs, oy + b.y * cs, cs, b.c);
+  });
+
+  const hl = flick && !flick.done ? flick : hover;   // 押しているブロック、またはマウスを載せた回せるブロック
+  if (!anim && hl) {
+    const b = state[hl.bi];
+    ctx.strokeStyle = ACCENT; ctx.lineWidth = 2;
+    ctx.strokeRect(ox + b.x * cs + 1, oy + b.y * cs + 1, cs - 2, cs - 2);
+  }
+
+  // 動いているブロック
+  let rot = null;
+  if (anim) {
+    const t = Math.min(1, (performance.now() - anim.t0) / anim.dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    rot = { px: anim.px, py: anim.py, a: anim.a0 + (anim.a1 - anim.a0) * e };
+  }
+  if (rot) {
+    const b = state[moving];
+    ctx.save(); ctx.translate(ox + rot.px * cs, oy + rot.py * cs); ctx.rotate(rot.a);
+    const x = (b.x - rot.px) * cs, y = (b.y - rot.py) * cs;
+    drawBlock(ctx, x, y, cs, b.c);
+    ctx.restore();
+    drawPivot(rot.px, rot.py);
+  }
+}
+// 回転の軸になる角の印
+function drawPivot(px, py) {
+  ctx.beginPath(); ctx.arc(ox + px * cs, oy + py * cs, cs * .13, 0, Math.PI * 2);
+  ctx.fillStyle = ACCENT; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+// ---- 効果音 ----
+let actx = null;
+function initAudio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function playPata(strong) {
+  if (!actx) return;
+  const t = actx.currentTime;
+  // 「パタ」：短いノイズ＋低い音
+  const len = Math.floor(actx.sampleRate * 0.06), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const n = actx.createBufferSource(); n.buffer = buf;
+  const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = strong ? 1400 : 2200; f.Q.value = 1.2;
+  const g = actx.createGain(); g.gain.value = strong ? 0.5 : 0.2;
+  n.connect(f).connect(g).connect(actx.destination); n.start(t);
+  if (strong) {
+    const o = actx.createOscillator(), og = actx.createGain();
+    o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.08);
+    og.gain.setValueAtTime(0.35, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(og).connect(actx.destination); o.start(t); o.stop(t + 0.12);
+  }
+}
+
+// ---- 操作 ----
+const QUARTER = Math.PI / 2;
+
+// a0 から a1 へ回す。m があれば回し終わったら確定、なければ元に戻るだけ
+function animate(bi, px, py, a0, a1, m) {
+  anim = { bi, px, py, a0, a1, m, t0: performance.now(), dur: Math.max(80, 260 * Math.abs(a1 - a0) / QUARTER * 0.6 + 60) };
+  const loop = () => {
+    draw();
+    if (performance.now() - anim.t0 < anim.dur) { requestAnimationFrame(loop); return; }
+    anim = null;
+    if (!m) { draw(); return; }
+    history.push(state); state = applyMove(state, m); moves++;
+    playPata(true);
+    updateInfo(); draw(); setCamera(true);
+    if (picKey(state) === picKey(target)) {
+      cleared = true;
+      recordClear(LEVELS[level].name, moves);
+      document.getElementById('next').textContent = 'Menu';
+      setTimeout(() => {
+        document.getElementById('clearInfo').textContent = `${moves} moves`;
+        document.getElementById('clear').classList.add('show');
+      }, 300);
+    }
+  };
+  requestAnimationFrame(loop);
+}
+
+function pointerCell(e) {
+  const r = cv.getBoundingClientRect(), dpr = cv.width / r.width;
+  return { fx: ((e.clientX - r.left) * dpr - ox) / cs, fy: ((e.clientY - r.top) * dpr - oy) / cs };
+}
+
+// その手で、1マス目に動く先（ブロックから見た向き）
+function firstStep(bi, m) {
+  const b = state[bi];
+  const i = AROUND.findIndex(([dx, dy]) => b.x === m.px + dx && b.y === m.py + dy);
+  const [dx, dy] = AROUND[(i + m.dir + 4) % 4];
+  return [m.px + dx - b.x, m.py + dy - b.y];
+}
+
+// スマホ（指）：押した位置は関係なく、ドラッグの向きで手を選ぶ。
+//   主な向き（上下左右）＝ 1マス目に動く先。斜めに傾けた側で回る向きが決まる
+//   （下に回すとき、斜め左なら時計回り・斜め右なら反時計回り。ほかの向きも同じ関係）。
+//   その手が打てなければ、ドラッグの向きにいちばん近い手。ドラッグ中に向きが変われば切り替える
+// フリック：押してから最初に動いた向き（はじめの 0.15 秒ほど）で手を決め、90° だけ回す。
+//   主な向き（上下左右）＝ 動く先。斜めに傾けた側で回る向きが決まる
+//   （下にはじくとき、斜め左なら時計回り・斜め右なら反時計回り）。
+//   一度決めたら変えない。その向きに打てる手がなければ何もしない。次の手は指を離してから
+const FLICK_DIST = 0.25;   // これだけ（マス）動いたらすぐ決める
+const FLICK_TIME = 150;    // この時間（ms）たっても、少し（FLICK_MIN マス）でも動いていれば決める
+const FLICK_MIN = 0.08;
+function chooseFlick(bi, moves, dx, dy) {
+  const len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+  let best = null, bs = -Infinity;
+  for (const m of moves) {
+    const [fx1, fy1] = firstStep(bi, m);
+    const along = ux * fx1 + uy * fy1;
+    if (along < 0.2) continue;                         // はじいた向きと逆の方へ動く手は選ばない
+    const want = (dx * -fy1 + dy * fx1) >= 0 ? 1 : -1; // 傾けた側から決まる回る向き
+    const score = along + (m.dir === want ? 0.5 : 0);
+    if (score > bs) { bs = score; best = m; }
+  }
+  return best;
+}
+function decideFlick(fx, fy, released) {
+  const g = flick;
+  const dx = fx - g.sx, dy = fy - g.sy, len = Math.hypot(dx, dy);
+  const late = released || performance.now() - g.t0 >= FLICK_TIME;
+  if (!(len >= FLICK_DIST || (late && len >= FLICK_MIN))) return;
+  g.done = true;
+  const m = chooseFlick(g.bi, g.moves, dx, dy);
+  if (!m) { draw(); return; }
+  hover = null;
+  playPata(false);
+  animate(g.bi, m.px, m.py, 0, m.dir * QUARTER, m);
+}
+
+function allMoves(bi) {
+  const res = [];
+  for (const [px, py] of corners(state[bi])) res.push(...movesAt(state, bi, px, py));
+  return res;
+}
+
+let flick = null, hover = null;
+
+cv.addEventListener('pointerdown', e => {
+  initAudio();
+  if (anim || cleared || flick) return;
+  const { fx, fy } = pointerCell(e);
+  const bi = state.findIndex(b => b.x === Math.floor(fx) && b.y === Math.floor(fy));
+  if (bi < 0) return;
+  // 押した位置は使わない。はじいた向きで手を選ぶ
+  const ms = allMoves(bi);
+  if (!ms.length) return;
+  flick = { bi, moves: ms, sx: fx, sy: fy, t0: performance.now(), done: false, id: e.pointerId };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  draw();
+});
+
+cv.addEventListener('pointermove', e => {
+  const { fx, fy } = pointerCell(e);
+  if (flick) {
+    if (e.pointerId === flick.id && !flick.done) decideFlick(fx, fy, false);
+    return;
+  }
+  if (anim || e.pointerType !== 'mouse') return;
+  const bi = state.findIndex(b => b.x === Math.floor(fx) && b.y === Math.floor(fy));
+  const h = bi >= 0 && allMoves(bi).length ? { bi } : null;   // 回せるブロックだけ枠を出す
+  cv.style.cursor = h ? 'grab' : 'default';
+  if ((h && h.bi) !== (hover && hover.bi)) { hover = h; draw(); }
+});
+
+cv.addEventListener('pointerup', e => {
+  if (!flick || e.pointerId !== flick.id) return;
+  if (!flick.done) { const { fx, fy } = pointerCell(e); decideFlick(fx, fy, true); }
+  flick = null; draw();
+});
+cv.addEventListener('pointercancel', e => { if (flick && e.pointerId === flick.id) { flick = null; draw(); } });
+cv.addEventListener('pointerleave', () => { if (hover && !flick) { hover = null; draw(); } });
+
+document.getElementById('undo').onclick = () => {
+  if (anim || flick || !history.length) return;
+  state = history.pop(); moves--; sel = null; updateInfo(); draw(); setCamera(true);
+};
+document.getElementById('next').onclick = () => {   // クリアしたら、字を選ぶ画面に戻る
+  document.getElementById('clear').classList.remove('show'); showSelect();
+};
+// ゲームの見た目の確認ダイアログ。Yes なら onYes を呼ぶ。No・Esc・外側を押すと閉じるだけ。最初は No にフォーカス
+function askConfirm(msg, onYes, opts = {}) {
+  const box = document.getElementById('confirm');
+  document.getElementById('confirmMsg').textContent = msg;
+  if (opts.cls) box.classList.add(opts.cls);
+  const close = yes => {
+    box.classList.remove('show');
+    if (opts.cls) box.classList.remove(opts.cls);
+    document.removeEventListener('keydown', onKey);
+    if (yes) onYes();
+    else if (opts.returnFocus) opts.returnFocus.focus();
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+  document.getElementById('confirmNo').onclick = () => close(false);
+  document.getElementById('confirmYes').onclick = () => close(true);
+  box.onclick = e => { if (e.target === box) close(false); };
+  document.addEventListener('keydown', onKey);
+  box.classList.add('show');
+  document.getElementById('confirmNo').focus();
+}
+// ---- ゲーム中の Menu：Return to Game / Reset / Manual / Return to Top ----
+const menuBtn = document.getElementById('menu');
+const gameMenu = document.getElementById('gameMenu'), manualBox = document.getElementById('manual');
+function openMenu() {
+  gameMenu.classList.add('show');
+  document.addEventListener('keydown', menuKey);
+  document.getElementById('mReturn').focus();
+}
+function closeMenu(focusBack = true) {
+  gameMenu.classList.remove('show');
+  document.removeEventListener('keydown', menuKey);
+  if (focusBack) menuBtn.focus();
+}
+function menuKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeMenu(); } }
+menuBtn.onclick = () => { if (!anim && !flick) openMenu(); };
+gameMenu.onclick = e => { if (e.target === gameMenu) closeMenu(); };
+document.getElementById('mReturn').onclick = () => closeMenu();
+document.getElementById('mReset').onclick = () => { closeMenu(); resetPuzzle(); };
+document.getElementById('mTop').onclick = () => {
+  closeMenu(false);
+  askConfirm('この字をやめて、\n字を選ぶ画面にもどりますか？', showSelect, { returnFocus: menuBtn });
+};
+// Manual はゲーム中のメニューか、スタート画面の一番下のボタンから開く。閉じると開いた所に戻る
+let manualFrom = 'menu';
+function openManual(from) {
+  manualFrom = from;
+  manualBox.classList.add('show');
+  document.addEventListener('keydown', manualKey);
+  document.getElementById('manualClose').focus();
+}
+function closeManual() {
+  manualBox.classList.remove('show');
+  document.removeEventListener('keydown', manualKey);
+  if (manualFrom === 'menu') { openMenu(); document.getElementById('mManual').focus(); }
+  else document.getElementById('selManual').focus();
+}
+function manualKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeManual(); } }
+document.getElementById('mManual').onclick = () => { closeMenu(false); openManual('menu'); };
+document.getElementById('selManual').onclick = () => openManual('select');
+document.getElementById('manualClose').onclick = closeManual;
+manualBox.onclick = e => { if (e.target === manualBox) closeManual(); };
+window.addEventListener('resize', resize);
+
+// ---- 進み具合：クリアした字と、そのときの手数（いちばん少ない手数を残す） ----
+// 字は1字ずつ選んで遊び、クリアしたらおしまい（選ぶ画面に戻る）
+const SAVE_KEY = 'patakana.best';
+let bestMoves;
+try { bestMoves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { bestMoves = {}; }
+function recordClear(ch, n) {
+  if (!(bestMoves[ch] <= n)) bestMoves[ch] = n;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(bestMoves)); } catch (e) { }
+}
+
+// ---- ステージ選択 ----
+// クリアした字の色：虹色 70%・文字の黒 30% を混ぜる。左上 (0,0) を 1 色目に、斜めに 1 段ずつ次の色
+// （6×6 なので右下まで 11 段。7 色をくり返す）
+const RAINBOW = ['#e60012', '#f39800', '#fff100', '#009944', '#0068b7', '#1d2088', '#920783'];
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return 'rgb(' + A.map((v, i) => Math.round(v * (1 - t) + B[i] * t)).join(',') + ')';
+}
+// 字のドット絵（6×6）を小さな canvas に描く。done ならクリアした色
+function kanaCanvas(ch, done) {
+  const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
+  const g = c.getContext('2d');
+  KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
+    g.fillStyle = PIX[v] && done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], 0.7) : KANA_PAL.fill[PIX[v]];
+    g.fillRect(x, y, 1, 1);
+  }));
+  return c;
+}
+function pickButton(ch, done, onclick) {
+  const b = document.createElement('button');
+  b.className = 'pick' + (done ? ' done' : '');
+  b.setAttribute('aria-label', ch + (done ? `（クリア ${bestMoves[ch]} 手）` : ''));
+  b.appendChild(kanaCanvas(ch, done));
+  b.onclick = onclick;
+  return b;
+}
+// 46 字を五十音表の形に並べる。空きは空白
+//   横画面：縦書きの表。あいうえお が縦に 1 列、右の あ行 から左の わ行 へ 10 列 × 5 段
+//   縦画面：横書きの表。あいうえお が横に 1 段、上の あ行 から下の わ行 へ 5 列 × 10 段
+const GOJUON = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や ゆ よ', 'らりるれろ', 'わ を ん'];
+const isPortrait = () => innerHeight > innerWidth;
+let selPortrait = null;
+function showSelect() {
+  const grid = document.getElementById('rowGrid');
+  grid.innerHTML = '';
+  selPortrait = isPortrait();
+  const cells = [];
+  if (selPortrait) for (const row of GOJUON) for (let k = 0; k < 5; k++) cells.push(row[k] || ' ');   // 上の行から、あいうえお を左から右へ
+  else for (let r = 0; r < 5; r++) for (let c = GOJUON.length - 1; c >= 0; c--) cells.push(GOJUON[c][r] || ' ');   // 上の段から、右の列から左へ
+  grid.style.gridTemplateColumns = `repeat(${selPortrait ? 5 : GOJUON.length}, auto)`;
+  for (const ch of cells) {
+    if (ch === ' ') { grid.appendChild(document.createElement('div')); continue; }
+    const i = LEVELS.findIndex(lv => lv.name === ch);
+    grid.appendChild(pickButton(ch, ch in bestMoves, () => startStage(i)));
+  }
+  document.getElementById('select').classList.add('show');
+  sizeSelect();
+}
+// 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう 6px 単位（6×6 ドット）
+function sizeSelect() {
+  const sel = document.getElementById('select'), grid = document.getElementById('rowGrid');
+  const copy = document.getElementById('copyright'), man = document.getElementById('selManual');
+  const cols = selPortrait ? 5 : GOJUON.length, rows = selPortrait ? GOJUON.length : 5;
+  // 表のすぐ下に Manual、そのすぐ下に著作権（間は広げない）。残りの高さと幅は、できるだけ表を大きくするのに使う
+  const gs = getComputedStyle(grid), padG = parseFloat(gs.paddingLeft) || 0, gapG = parseFloat(gs.columnGap) || 0;
+  const pick = grid.querySelector(".pick"), padP = pick ? 2 * (parseFloat(getComputedStyle(pick).paddingLeft) || 0) : 0;
+  const w = sel.clientWidth - (parseFloat(getComputedStyle(sel).paddingLeft) || 0) * 2 - padG * 2 - gapG * (cols - 1);  // 画面の左右の余白・枠の内側・すき間
+  const cs = getComputedStyle(sel), gapY = parseFloat(cs.rowGap) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  const copyM = parseFloat(getComputedStyle(copy).marginTop) || 0;
+  const h = innerHeight - (grid.getBoundingClientRect().top + sel.scrollTop) - gapY - man.offsetHeight - (gapY + copyM) - copy.offsetHeight
+    - padB - padG * 2 - gapG * (rows - 1);
+  const cell = Math.min(w / cols, h / rows) - padP;                    // ボタンの内側の余白
+  const px = Math.max(18, Math.floor(cell / 6) * 6);
+  grid.style.setProperty('--glyph', px + 'px');
+}
+window.addEventListener('resize', () => {
+  if (!document.getElementById('select').classList.contains('show')) return;
+  if (isPortrait() !== selPortrait) showSelect(); else sizeSelect();   // 縦横が変わったら並べ直す
+});
+function startStage(i) {
+  level = i;
+  document.getElementById('select').classList.remove('show');
+  newPuzzle();
+}
+
+// ---- アプリ一覧へ移動するボタン（スタート画面の右上） ----
+const APPS_ICON = [
+  '......###...###.',
+  '.....#...#.#...#',
+  '.....#...#.#...#',
+  '.....#..#..#..#.',
+  '.....#..#..#..#.',
+  '....##..####..#.',
+  '..##.......#..#.',
+  '.#............#.',
+  '#.............#.',
+  '#..............#',
+  '############...#',
+  '............#..#',
+  '.###########...#',
+  '.#............#.',
+  '..##........##..',
+  '....########....'
+];
+(() => {
+  const g = document.querySelector('#appsBtn canvas').getContext('2d');
+  g.fillStyle = '#cfd2d7';   // 白に近い薄いグレー（背景 #f3f4f6 の上でうっすら見える）
+  APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
+})();
+const IS_JA = /^ja/i.test(navigator.language || '');
+function appsMessage(ja) {
+  return ja ? 'アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？'
+            : 'This will take you to the app list.\nDo you want to leave this game?';
+}
+const appsBtn = document.getElementById('appsBtn');
+appsBtn.onclick = () => askConfirm(appsMessage(IS_JA), () => { location.href = 'https://daisuqe.github.io/'; }, { cls: 'apps', returnFocus: appsBtn });
+
+// ---- 著作権の表示と LICENSE（LICENSE ファイルと同じ文） ----
+const LICENSE_TEXT = "Copyright (c) 2026 daisuqe. All rights reserved.\nThis game (\"PataKana\"), including its source code, graphics, music data, and\ntext, is the property of the copyright holder. No license is granted to copy,\nmodify, distribute, sublicense, sell, or publish any part of it, in source or\ncompiled form, without prior written permission from the copyright holder.\nYou may play the game as published at its official page.\n本ゲーム「PataKana」(ソースコード、画像、音楽データ、文章を含む)の著作権は、\ndaisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、\n複製、改変、再配布、転載、販売、公開することを禁じます。\n公式に公開されているページで、遊ぶことは自由です。";
+document.getElementById('licenseText').textContent = LICENSE_TEXT;
+const licenseBox = document.getElementById('license'), copyrightBtn = document.getElementById('copyright');
+function closeLicense() {
+  licenseBox.classList.remove('show');
+  document.removeEventListener('keydown', licenseKey);
+  copyrightBtn.focus();
+}
+function licenseKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeLicense(); } }
+copyrightBtn.onclick = () => {
+  licenseBox.classList.add('show');
+  document.addEventListener('keydown', licenseKey);
+  document.getElementById('licenseClose').focus();
+};
+document.getElementById('licenseClose').onclick = closeLicense;
+licenseBox.onclick = e => { if (e.target === licenseBox) closeLicense(); };
+
+showSelect();
+</script>
+</body>
+</html>
