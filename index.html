@@ -80,7 +80,7 @@
   /* ステージ選択 */
   #select { position: fixed; inset: 0; background: #f3f4f6; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
   #select.show { display: flex; }
-  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #2e3036; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
+  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #3d4046; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
     background: #e1e3e7; border-radius: 8px; }
@@ -1052,7 +1052,10 @@ function mix(a, b, t) {
 // ---- 選ぶ画面のタイトル ----
 // 5 字クリアするごとに、左から 1 文字ずつ虹色。ひらがなと同じく 1 ドットずつ塗る
 // （その文字の左上から (x+y) で斜めに 7 色、虹色70%・黒30%）。Yodaka の字をドットに読み取って canvas に描く
-const TITLE = 'PataKana', TITLE_DOT = 6;   // 48px の Yodaka と同じ 1 ドット 6px
+// 少しだけ太字（拡大したあとで、各ドットを右へ 1〜2px 太らせる）。1 ドットは 6px（48px の Yodaka と同じ）から、幅が足りれば 9px（1.5 倍）まで。
+// ただし表（五十音）が小さくなるなら大きくしない（fitSelect）
+const TITLE = 'PataKana', TITLE_DOT_MIN = 6, TITLE_DOT_MAX = 9;
+let titleLit = 0, titleDotNow = TITLE_DOT_MIN;
 let titleBits = null;
 function titleBitmap() {
   const D = 10, fpx = 8 * D, c = document.createElement('canvas'), g = c.getContext('2d');
@@ -1074,25 +1077,39 @@ function titleBitmap() {
     let i = starts.length - 1; while (i > 0 && cx < starts[i]) i--;
     bits.push({ dx, dy, i }); left[i] = Math.min(left[i], dx);
   }
+  bits.sort((a, b) => a.dx - b.dx);   // 左から描く（太らせた分は、右どなりのドットで上書きされる）
   return { w, h, bits, left };
 }
-function renderTitle(lit) {
+// タイトルと表の大きさを決める：タイトルは幅に入る大きさから順に試し、表の字が 6px のときより小さくならない最大のもの
+function fitSelect() {
+  const grid = document.getElementById('rowGrid'), glyph = () => grid.style.getPropertyValue('--glyph');
+  titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
+  const base = glyph(), w = titleBits ? titleBits.w : 44;
+  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w)); d > TITLE_DOT_MIN; d--) {
+    titleDotNow = d; renderTitle(); sizeSelect();
+    if (glyph() === base) return;
+  }
+  titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
+}
+function renderTitle(lit = titleLit) {
+  titleLit = lit;
   const title = document.getElementById('selTitle');
   const draw = () => {
     if (!titleBits) titleBits = titleBitmap();
     if (!titleBits) { title.textContent = TITLE; return; }
     const { w, h, bits, left } = titleBits, c = document.createElement('canvas');
-    c.width = w; c.height = h; c.style.width = w * TITLE_DOT + 'px'; c.style.height = h * TITLE_DOT + 'px';
-    c.style.imageRendering = 'pixelated'; c.style.display = 'block';
-    const g = c.getContext('2d');
+    const dot = titleDotNow, bold = dot >= 8 ? 2 : 1, dpr = window.devicePixelRatio || 1;
+    const cw = w * dot + bold, ch = h * dot;
+    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.display = 'block';
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
     for (const { dx, dy, i } of bits) {
       g.fillStyle = i < lit ? mix(KANA_PAL.fill[1], RAINBOW[(dx - left[i] + dy) % RAINBOW.length], 0.7) : SEL_INK;
-      g.fillRect(dx, dy, 1, 1);
+      g.fillRect(dx * dot, dy * dot, dot + bold, dot);
     }
     title.innerHTML = ''; title.appendChild(c);
   };
   if (titleBits) draw();
-  else { title.textContent = TITLE; document.fonts.load('80px Yodaka').then(() => { draw(); if (document.getElementById('select').classList.contains('show')) sizeSelect(); }); }
+  else { title.textContent = TITLE; document.fonts.load('80px Yodaka').then(() => { draw(); if (document.getElementById('select').classList.contains('show')) fitSelect(); }); }
 }
 
 // ---- クリアの画面 ----
@@ -1155,7 +1172,7 @@ function playFanfare() {
   [523.25, 659.25, 783.99].forEach(f => tone(f, .24, 1.6, 0.035, 'triangle', 0, 0.08));
   [2349.3, 2793.8, 3136].forEach((f, i) => tone(f, .8 + i * .07, 0.4, 0.02));   // 最後にきらっと
 }
-const SEL_INK = '#2e3036';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
+const SEL_INK = '#3d4046';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
 function kanaCanvas(ch, done) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
@@ -1218,9 +1235,9 @@ function showSelect() {
     grid.appendChild(pickButton(ch, ch in bestMoves, () => startStage(i)));
   }
   document.getElementById('score').textContent = `Score ${totalScore()}`;
-  renderTitle(Math.floor(Object.keys(bestMoves).length / 5));
+  titleLit = Math.floor(Object.keys(bestMoves).length / 5);
   document.getElementById('select').classList.add('show');
-  sizeSelect();
+  fitSelect();
 }
 // 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう 6px 単位（6×6 ドット）
 function sizeSelect() {
@@ -1241,7 +1258,7 @@ function sizeSelect() {
 }
 window.addEventListener('resize', () => {
   if (!document.getElementById('select').classList.contains('show')) return;
-  if (isPortrait() !== selPortrait) showSelect(); else sizeSelect();   // 縦横が変わったら並べ直す
+  if (isPortrait() !== selPortrait) showSelect(); else fitSelect();   // 縦横が変わったら並べ直す
 });
 function startStage(i) {
   level = i;
