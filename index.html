@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  PataKana
+  はまやらワォ！ (Hamayara Wao!)
   © 2026 daisuqe. All rights reserved.
   本ゲーム（ソースコード、画像、文章を含む）の著作権は daisuqe が保有します。
   無断での複製・改変・再配布・転載を禁じます。
@@ -13,11 +13,11 @@
 <meta name="copyright" content="Copyright (c) 2026 daisuqe. All rights reserved.">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PataKana</title>
+<title>はまやらワォ！</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="PataKana">
+<meta name="apple-mobile-web-app-title" content="はまやらワォ！">
 <style>
   /* Yodaka（ドットフォント）：説明文以外の英語に使う。1ドット = 140/1000em（大文字と数字は高さ5ドット・幅4ドット、
      左に半ドットの余白）。size-adjust で 8px のとき 1ドット = 1px。半ドットの余白がずれないよう、16px の倍数で使う */
@@ -44,9 +44,14 @@
   #side { flex: none; width: 144px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
   #side button { flex: none; padding: 12px 0; font-size: 24px; }
   /* 手数は「Moves」の下に「今の手数/想定の最短手数」 */
+  /* 前にこの字を解いたことがあれば、手数の下にいちばん少ない手数（目標以下なら一覧と同じ緑） */
+  #bestN { font-size: 24px; opacity: .6; }
+  #bestN.best { opacity: 1; color: #46a81a; }
+  #bestN:empty { display: none; }
   #moves { font-size: 24px; text-align: center; white-space: nowrap; display: flex; flex-direction: column; gap: 8px; }
   /* 説明文が入る幅がないとき（スマホの縦）は出さない。同じことは Menu の Manual にある */
   @media (max-width: 480px) { #help { display: none; } }
+  #app.noHelp #help { display: none; }   /* 縦の並べ方で GOAL の横に説明の入る幅がないとき（layout） */
   h1 { margin: 0; font-size: 48px; font-weight: normal; }
   #info { font-size: 16px; white-space: pre; }
   #top { display: flex; gap: 10px; align-items: center; }
@@ -57,6 +62,7 @@
   #app.wide #board { align-self: flex-start; }
   button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #d0d0d0; color: #0a0a0a; cursor: pointer; }
   button:active { background: #bdbdbd; }
+  button.pix { font-size: 24px; }   /* Yodaka のボタンは 24px（1 ドット 3px）。Menu・Undo と同じ */
   button:disabled { opacity: .4; }
   /* クリアの画面：紙吹雪・虹色に跳ねる CLEAR!・回りながら出てくる虹色の字・点数 */
   #clear { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; z-index: 5; overflow: hidden; }
@@ -123,7 +129,9 @@
   /* スタート画面の一番下：Manual ボタン、その下に著作権 */
   /* 一番下の段：合計点と Manual ボタンを横に並べる */
   #selFoot { flex: none; display: flex; align-items: center; gap: 12px; }
-  #score { flex: none; width: min(160px, calc(50vw - 16px)); padding: 10px 0; white-space: nowrap; }   /* Manual と同じ大きさのボタン */
+  #score { flex: none; width: var(--scoreW, 160px); padding: 10px 0; white-space: nowrap; }   /* ふだんは Manual と同じ大きさ。字が入らなければ広げる（layoutFoot） */
+  #selFoot.stack { flex-direction: column; gap: 8px; }
+  #selFoot.small button { font-size: 16px; }   /* 24px で横に並ばないときだけ */   /* 横に2つ並ばないときだけ縦に積む（layoutFoot） */
   #score:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
   /* 字ごとの点数の一覧（Score を押すと出る） */
   #scores { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
@@ -131,6 +139,7 @@
   #scoresBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #scoresTotal { margin: 0; font-size: 32px; font-weight: normal; text-align: center; }
+  #scoresBonus { margin-top: -8px; font-size: 16px; text-align: center; color: #46a81a; }   /* 行パーフェクトのボーナスの合計（あるときだけ） */
   #scoresList { columns: 130px; column-gap: 16px; overflow-y: auto; font-size: 16px; }   /* 上から下へ、次の列へと読む */
   .scoreRow { display: flex; align-items: center; gap: 10px; padding: 4px 4px; break-inside: avoid; }
   .scoreRow .ch { font-size: 18px; width: 1.2em; }
@@ -140,7 +149,7 @@
   .scoreRow.none { opacity: .35; }
   #scoresClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
   #scoresClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
-  #selManual { flex: none; width: min(160px, calc(50vw - 16px)); padding: 10px 0; }
+  #selManual { flex: none; width: var(--manW, 160px); padding: 10px 0; white-space: nowrap; }
   #selManual:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
   #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0a; opacity: .45; }
   #copyright:hover, #copyright:focus-visible { opacity: .8; }
@@ -167,6 +176,10 @@
   #manualText li.fig { list-style: none; margin: 6px 0 8px -1.2em; display: flex; justify-content: center; }
   #manualText li.fig svg { display: block; }
   #manualClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  /* PC など広い画面では、ダイアログを中身ごと 1.5 倍に（Yodaka のドットが 16px→24px で 3px にそろう） */
+  @media (min-width: 900px) and (min-height: 700px) {
+    #confirmBox, #scoresBox, #licenseBox, #gameMenuBox, #manualBox { zoom: 1.5; }
+  }
 </style>
 </head>
 <body>
@@ -181,7 +194,7 @@
     <!-- 右上：Menu・行と何字目・手数・Undo を縦に並べる -->
     <div id="side">
       <button id="menu" class="pix">Menu</button>
-      <div id="moves" class="pix"><span>Moves</span><span id="movesN">0</span></div>
+      <div id="moves" class="pix"><span>Moves</span><span id="movesN">0</span><span id="bestN"></span></div>
       <button id="undo" class="pix">Undo</button>
     </div>
   </div>
@@ -189,7 +202,7 @@
 </div>
 <div id="select">
   <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
-  <h1 id="selTitle" class="pix" aria-label="PataKana"></h1>
+  <h1 id="selTitle" class="pix" aria-label="はまやらワォ！"></h1>
   <div id="rowGrid"></div>
   <div id="selFoot"><button id="score" class="pix" aria-haspopup="dialog">Score 0</button><button id="selManual" class="pix" aria-haspopup="dialog">Manual</button></div>
   <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
@@ -197,6 +210,7 @@
 <div id="scores" role="dialog" aria-modal="true" aria-labelledby="scoresTotal">
   <div id="scoresBox">
     <h2 id="scoresTotal" class="pix">Score 0</h2>
+    <div id="scoresBonus" class="pix" style="display:none"></div>
     <div id="scoresList"></div>
     <button id="scoresClose" class="pix">Close</button>
   </div>
@@ -285,7 +299,7 @@
       <li>回る先にブロックがあるときや、ブロックで島が離れる場合は回りません。</li>
       <li>GOAL と同じ絵になればクリア。</li>
       <li>Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
-      <li>スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。</li>
+      <li>スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。各行の文字全部最善手でクリアすると10点追加。</li>
     </ul>
     <button id="manualClose" class="pix">Close</button>
   </div>
@@ -669,6 +683,9 @@ function resetPuzzle() {
 function updateInfo() {
   const lv = LEVELS[level];
   document.getElementById('movesN').textContent = `${moves}/${OPTIMAL[lv.name] ?? '?'}`;
+  const bn = document.getElementById('bestN');
+  bn.textContent = lv.name in bestMoves ? `Best ${bestMoves[lv.name]}` : '';
+  bn.classList.toggle('best', isBest(lv.name));
   // 説明書きは、まだ1字もクリアしていないときだけ出す（幅の狭い画面では CSS で出さない）
   document.getElementById('help').style.display = Object.keys(bestMoves).length ? 'none' : '';
   document.getElementById('undo').disabled = history.length === 0;
@@ -719,10 +736,16 @@ function layout() {
   const setGoal = g => { gcv.style.width = gcv.style.height = g + 'px'; };
   // 縦：GOAL は右の Menu の列を除いた幅に収める。盤の幅が決まると見出しの幅も変わるので 2 回はかる
   app.classList.remove('wide');
+  // 見出しの段（GOAL＋右の列）がつぶれないよう、画面の幅は盤より狭くしない。背の低い画面で盤が小さくても、見出しは最小の大きさを保つ
+  const headMin = () => Math.min(W, side.offsetWidth + 10 + GOAL_MIN + 12);
+  const tallWidth = t => (Math.max(t, headMin()) + 20) + 'px';
   let tall = W;
   for (let i = 0; i < 2; i++) {
-    app.style.maxWidth = (tall + 20) + 'px';
-    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, tall - side.offsetWidth - 10 - 12)));
+    app.style.maxWidth = tallWidth(tall);
+    // GOAL の横に説明が 1 行 180px 以上で入らなければ出さない（細い列で折り返して見出しが縦に長くなるのを防ぐ）
+    const x = Math.max(tall, headMin()), gs = Math.max(GOAL_MIN, Math.min(GOAL_MAX, x - side.offsetWidth - 10 - 12));
+    app.classList.toggle('noHelp', x - side.offsetWidth - 10 - (gs + 12) - 10 < 180);
+    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
     tall = Math.max(100, Math.min(W, H - head.offsetHeight - 8));
   }
   // 横：盤の高さは画面いっぱい
@@ -730,9 +753,10 @@ function layout() {
   const wide = Math.min(H, W - main.offsetWidth - side.offsetWidth - 32);
   const useWide = wide > tall;
   app.classList.toggle('wide', useWide);
-  app.style.maxWidth = useWide ? 'none' : (tall + 20) + 'px';
+  if (useWide) app.classList.remove('noHelp');
+  app.style.maxWidth = useWide ? 'none' : tallWidth(tall);
   if (useWide) setGoal(GOAL_MAX);
-  else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, tall - side.offsetWidth - 10 - 12)));
+  else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
   app.style.setProperty('--board', Math.floor(useWide ? wide : tall) + 'px');
 }
 function resize() {
@@ -744,14 +768,15 @@ function resize() {
   drawGoal(); draw();
 }
 
-function drawBlock(c, x, y, size, colors, alpha = 1) {
+// fills を渡すと、4 つのマス（左上・右上・右下・左下）をその色で塗る（GOAL の虹色など）
+function drawBlock(c, x, y, size, colors, alpha = 1, fills = null) {
   // 継ぎ目が出ないよう、少し重ねて塗る
-  const h = Math.round(size / 2), r = size - h, o = 0.5;
+  const h = Math.round(size / 2), r = size - h, o = 0.5, f = fills || colors.map(k => PAL.fill[k]);
   c.globalAlpha = alpha;
-  c.fillStyle = PAL.fill[colors[0]]; c.fillRect(x, y, h + o, h + o);
-  c.fillStyle = PAL.fill[colors[1]]; c.fillRect(x + h, y, r, h + o);
-  c.fillStyle = PAL.fill[colors[2]]; c.fillRect(x + h, y + h, r, r);
-  c.fillStyle = PAL.fill[colors[3]]; c.fillRect(x, y + h, h + o, r);
+  c.fillStyle = f[0]; c.fillRect(x, y, h + o, h + o);
+  c.fillStyle = f[1]; c.fillRect(x + h, y, r, h + o);
+  c.fillStyle = f[2]; c.fillRect(x + h, y + h, r, r);
+  c.fillStyle = f[3]; c.fillRect(x, y + h, h + o, r);
   const lw = Math.max(1, Math.round(size / 24));
   c.strokeStyle = PAL.edge; c.lineWidth = lw;
   c.strokeRect(x + lw / 2, y + lw / 2, size - lw, size - lw);
@@ -766,8 +791,15 @@ function drawGoal() {
   for (const b of target) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
   const s = Math.floor(W / Math.max(x1 - x0, y1 - y0));
   const gx = (W - s * (x1 - x0)) / 2, gy = (W - s * (y1 - y0)) / 2;
-  for (const b of target) drawBlock(gctx, gx + (b.x - x0) * s, gy + (b.y - y0) * s, s, b.c);
+  // 一度でもクリアした字は、GOAL の字（黒いドット）に虹色を 50% 乗せる。色は選ぶ画面の字と同じく、左上のドットから (x+y) で 7 色
+  const done = LEVELS[level] && LEVELS[level].name in bestMoves;
+  for (const b of target) {
+    const dx = (b.x - x0) * 2, dy = (b.y - y0) * 2;
+    const fills = done ? b.c.map((k, q) => k === 1 ? mix(PAL.fill[1], RAINBOW[(dx + (q === 1 || q === 2 ? 1 : 0) + dy + (q >= 2 ? 1 : 0)) % RAINBOW.length], GOAL_RAINBOW) : PAL.fill[k]) : null;
+    drawBlock(gctx, gx + (b.x - x0) * s, gy + (b.y - y0) * s, s, b.c, 1, fills);
+  }
 }
+const GOAL_RAINBOW = 0.5;   // クリアしたことのある字の GOAL に乗せる虹色の濃さ
 
 function draw() {
   if (!state) return;
@@ -785,7 +817,7 @@ function draw() {
     const b = state[hl.bi];
     ctx.strokeStyle = ACCENT; ctx.lineWidth = 2;
     ctx.strokeRect(ox + b.x * cs + 1, oy + b.y * cs + 1, cs - 2, cs - 2);
-    if (hl === flick && flick.pv) drawPivot(flick.pv.px, flick.pv.py);   // 押しているあいだ、軸の角を見せる
+    if (hl === flick && flick.pv) drawPivot(flick.pv.px, flick.pv.py, true);   // 押しているあいだ、軸の角と円を見せる
   }
 
   // 動いているブロック
@@ -801,11 +833,15 @@ function draw() {
     const x = (b.x - rot.px) * cs, y = (b.y - rot.py) * cs;
     drawBlock(ctx, x, y, cs, b.c);
     ctx.restore();
-    drawPivot(rot.px, rot.py);
+    drawPivot(rot.px, rot.py, dragging);   // 指で回しているあいだは円も
   }
 }
-// 回転の軸になる角の印
-function drawPivot(px, py) {
+// 回転の軸になる角の印。ring なら軸のまわりに 1 マス半径の円の線も（指の下の点が隠れても軸がわかるように）
+function drawPivot(px, py, ring = false) {
+  if (ring) {
+    ctx.beginPath(); ctx.arc(ox + px * cs, oy + py * cs, cs, 0, Math.PI * 2);
+    ctx.strokeStyle = ACCENT; ctx.lineWidth = 2; ctx.stroke();
+  }
   ctx.beginPath(); ctx.arc(ox + px * cs, oy + py * cs, cs * .13, 0, Math.PI * 2);
   ctx.fillStyle = ACCENT; ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
@@ -1100,7 +1136,17 @@ try { bestMoves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } ca
 // 点数：1字 20 点が基本。想定の手数（OPTIMAL）を 1 手超えるごとに 1 点引き（最低 10 点）、
 // 少なく解けたら 1 手につき 1 点足す（上限なし）。クリアしていない字は 0 点。いちばん少ない手数で数える
 function charScore(ch, n) { return Math.max(10, 20 + OPTIMAL[ch] - n); }
-function totalScore() { let t = 0; for (const ch in bestMoves) if (ch in OPTIMAL) t += charScore(ch, bestMoves[ch]); return t; }
+// 最善点：クリアした字をどれも目標の手数で解いたときの点数（1 字 20 点）
+// 行パーフェクト：五十音表の 1 行（あ行〜わ行の 10 行）の字を全部、目標の手数以下で解くと 1 行 10 点を足す（1000 点を超えてよい）
+const ROW_BONUS = 10;
+const rowChars = row => [...row].filter(ch => ch !== ' ');
+function rowBonus() { return GOJUON.filter(row => rowChars(row).every(isBest)).length * ROW_BONUS; }
+// 最善点は、クリアした字をどれも目標の手数で解き、全部クリアした行は行パーフェクトにしたときの点数
+function bestScore() {
+  return Object.keys(bestMoves).filter(ch => ch in OPTIMAL).length * 20
+    + GOJUON.filter(row => rowChars(row).every(ch => ch in bestMoves)).length * ROW_BONUS;
+}
+function totalScore() { let t = rowBonus(); for (const ch in bestMoves) if (ch in OPTIMAL) t += charScore(ch, bestMoves[ch]); return t; }
 function recordClear(ch, n) {
   if (!(bestMoves[ch] <= n)) bestMoves[ch] = n;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(bestMoves)); } catch (e) { }
@@ -1121,34 +1167,58 @@ function mix(a, b, t) {
 // （その文字の左上から (x+y) で斜めに 7 色、虹色85%・黒15%）。Yodaka の字をドットに読み取って canvas に描く
 // 少しだけ太字（拡大したあとで、各ドットを右へ 1〜2px 太らせる）。1 ドットは 6px（48px の Yodaka と同じ）から、幅が足りれば 9px（1.5 倍）まで。
 // ただし表（五十音）が小さくなるなら大きくしない（fitSelect）
-const TITLE = 'PataKana', TITLE_DOT_MIN = 6, TITLE_DOT_MAX = 9;
+const TITLE = 'はまやらワォ！', TITLE_DOT_MIN = 6, TITLE_DOT_MAX = 9;
 let titleLit = 0, titleDotNow = TITLE_DOT_MIN;
 let titleBits = null;
+// タイトルの字：は・ま・や・ら は五十音表と同じ 6×6 ドット（KANA）、ワ・ォ・！ はユーザーの絵（_work/art/wao.png を 6 ドットずつ切り分け）
+const TITLE_EXTRA = {
+  'ワ': ['......', '.#####', '.#...#', '.....#', '....#.', '..##..'],
+  'ォ': ['......', '......', '....#.', '..####', '...##.', '..#.#.'],
+  '！': ['..#...', '..#...', '..#...', '..#...', '......', '..#...'],
+};
+// 1 字 6×6 ドット、字の間は 1 ドット。返すのは「ドットの位置と何文字目か」（renderTitle が 1 文字ずつ虹色にする）
 function titleBitmap() {
-  const D = 10, fpx = 8 * D, c = document.createElement('canvas'), g = c.getContext('2d');
-  g.font = `${fpx}px Yodaka`;
-  const adv = [...TITLE].map(ch => g.measureText(ch).width);
-  const W = Math.ceil(adv.reduce((a, b) => a + b, 0)) + 4 * D, H = fpx * 2;
-  c.width = W; c.height = H;
-  g.font = `${fpx}px Yodaka`; g.textBaseline = 'top'; g.fillStyle = '#000'; g.fillText(TITLE, 2 * D, D);
-  const px = g.getImageData(0, 0, W, H).data, ink = (x, y) => px[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128;
-  let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ink(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  if (x1 < 0) return null;
-  const w = Math.round((x1 - x0 + 1) / D), h = Math.round((y1 - y0 + 1) / D);
-  const starts = []; let acc = 2 * D; for (const a of adv) { starts.push(acc); acc += a; }
-  const bits = [], left = TITLE.split('').map(() => Infinity);
-  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
-    const cx = x0 + dx * D + D / 2, cy = y0 + dy * D + D / 2;
-    if (!ink(cx, cy)) continue;
-    let i = starts.length - 1; while (i > 0 && cx < starts[i]) i--;
-    bits.push({ dx, dy, i }); left[i] = Math.min(left[i], dx);
-  }
+  const glyphs = [...TITLE].map(ch => TITLE_EXTRA[ch] || KANA[ch].map(row => [...row].map(v => PIX[v] ? '#' : '.').join('')));
+  const bits = [], left = [];
+  let x0 = 0;
+  glyphs.forEach((rows, i) => {
+    left.push(x0);
+    rows.forEach((row, dy) => [...row].forEach((v, dx) => { if (v === '#') bits.push({ dx: x0 + dx, dy, i }); }));
+    x0 += rows[0].length + 1;
+  });
   bits.sort((a, b) => a.dx - b.dx);   // 左から描く（太らせた分は、右どなりのドットで上書きされる）
-  return { w, h, bits, left };
+  return { w: x0 - 1, h: 6, bits, left };
 }
 // タイトルと表の大きさを決める：タイトルは幅に入る大きさから順に試し、表の字が 6px のときより小さくならない最大のもの
+// Score と Manual は同じ幅（160px か、長いほうの字が入る幅）。ふだんは横に並べ、幅が足りないときだけ縦に積む
+function layoutFoot() {
+  const foot = document.getElementById('selFoot'), sel = document.getElementById('select');
+  const sc = document.getElementById('score'), man = document.getElementById('selManual');
+  foot.style.setProperty('--scoreW', 'auto'); foot.style.setProperty('--manW', 'auto'); foot.classList.remove('stack', 'small');
+  const cs = getComputedStyle(sel), avail = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const need = b => Math.ceil(b.getBoundingClientRect().width) + 12;   // 字が入る最小の幅（左右 6px ずつ）
+  const base = Math.min(160, (avail - 12) / 2);                        // ふだんの幅：2 つとも同じ 160px
+  // 字が入らなければ、まず Score のボタンを広げる（Manual は字が入る幅まで狭めてよい）。
+  // それでも横に並ばなければ字を 16px に、それでもだめなときだけ縦に積む（縦に積むと表が小さくなるため）
+  const row = () => {
+    const sN = need(sc), mN = need(man);
+    if (sN + mN + 12 > avail) return false;
+    const sW = Math.max(sN, base);
+    foot.style.setProperty('--scoreW', sW + 'px');
+    foot.style.setProperty('--manW', Math.max(mN, Math.min(base, avail - 12 - sW)) + 'px');
+    return true;
+  };
+  if (row()) return;
+  foot.classList.add('small');
+  if (row()) return;
+  foot.classList.remove('small'); foot.classList.add('stack');
+  const w = Math.min(Math.max(160, need(sc), need(man)), avail) + 'px';
+  foot.style.setProperty('--scoreW', w); foot.style.setProperty('--manW', w);
+}
+// Yodaka が後から届くと字の幅が変わるので、届いたら並べ直す
+document.fonts.load('24px Yodaka').then(() => { if (document.getElementById('select').classList.contains('show')) fitSelect(); });
 function fitSelect() {
+  layoutFoot();
   const grid = document.getElementById('rowGrid'), glyph = () => grid.style.getPropertyValue('--glyph');
   titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
   const base = glyph(), w = titleBits ? titleBits.w : 44;
@@ -1175,8 +1245,7 @@ function renderTitle(lit = titleLit) {
     }
     title.innerHTML = ''; title.appendChild(c);
   };
-  if (titleBits) draw();
-  else { title.textContent = TITLE; document.fonts.load('80px Yodaka').then(() => { draw(); if (document.getElementById('select').classList.contains('show')) fitSelect(); }); }
+  draw();   // 字はドットの表から作るので、フォントを待たない
 }
 
 // ---- クリアの画面 ----
@@ -1206,8 +1275,10 @@ function startConfetti() {
   const c = document.getElementById('confetti'), dpr = window.devicePixelRatio || 1;
   const W = c.width = Math.round(innerWidth * dpr), H = c.height = Math.round(innerHeight * dpr);
   const g = c.getContext('2d'), id = ++confettiId, ps = [];
+  // 落ちる速さの上限（tv）・空気の抵抗（dr）・ひらひらの揺れ（sw）を1枚ずつ変える。同じだと、はじけた紙が同じ速さで落ちて横一列にそろう
   const add = (x, y, vx, vy) => ps.push({ x, y, vx, vy, a: Math.random() * 6.3, va: (Math.random() - .5) * .3,
-    s: (6 + Math.random() * 8) * dpr, col: RAINBOW[Math.floor(Math.random() * RAINBOW.length)] });
+    s: (6 + Math.random() * 8) * dpr, col: RAINBOW[Math.floor(Math.random() * RAINBOW.length)],
+    tv: (1.5 + Math.random() * 3.5) * dpr, dr: .955 + Math.random() * .035, sw: (.3 + Math.random() * .9) * dpr, ph: Math.random() * 6.3 });
   for (let i = 0; i < 160; i++) {   // 真ん中からはじける
     const a = Math.random() * Math.PI * 2, v = (6 + Math.random() * 14) * dpr;
     add(W / 2, H * .4, Math.cos(a) * v, Math.sin(a) * v - 6 * dpr);
@@ -1220,9 +1291,10 @@ function startConfetti() {
     g.clearRect(0, 0, W, H);
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i];
-      p.vx *= Math.pow(.98, dt); p.vy = p.vy * Math.pow(.98, dt) + .25 * dpr * dt;
-      p.vy = Math.min(p.vy, 4 * dpr);
-      p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      p.vx *= Math.pow(p.dr, dt); p.vy = p.vy * Math.pow(p.dr, dt) + .25 * dpr * dt;
+      p.vy = Math.min(p.vy, p.tv);
+      p.ph += .08 * dt;
+      p.x += (p.vx + Math.sin(p.ph) * p.sw) * dt; p.y += p.vy * dt; p.a += p.va * dt;
       if (p.y > H + 30 * dpr) { ps.splice(i, 1); continue; }
       g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, Math.abs(Math.cos(p.a * 1.7)) * .8 + .2);
       g.fillStyle = p.col; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); g.restore();
@@ -1270,8 +1342,9 @@ const isPortrait = () => innerHeight > innerWidth;
 const scoresBox = document.getElementById('scores');
 function openScores() {
   // 一番上は「点数の合計/最善の点数」。最善は、クリアした字をどれも目標の手数で解いたときの点数（1 字 20 点）
-  const best = Object.keys(bestMoves).filter(ch => ch in OPTIMAL).length * 20;
-  document.getElementById('scoresTotal').textContent = `Score ${totalScore()}/${best}`;
+  document.getElementById('scoresTotal').textContent = `Score ${totalScore()}/${bestScore()}`;
+  const rb = rowBonus(), rbEl = document.getElementById('scoresBonus');
+  rbEl.textContent = rb ? `Row Bonus +${rb}` : ''; rbEl.style.display = rb ? '' : 'none';
   const list = document.getElementById('scoresList');
   list.innerHTML = '';
   for (const ch of GOJUON.join('').replace(/ /g, '')) {
@@ -1307,8 +1380,8 @@ function showSelect() {
     const i = LEVELS.findIndex(lv => lv.name === ch);
     grid.appendChild(pickButton(ch, ch in bestMoves, () => startStage(i)));
   }
-  document.getElementById('score').textContent = `Score ${totalScore()}`;
-  titleLit = Math.floor(Object.keys(bestMoves).length / 5);
+  document.getElementById('score').textContent = `Score ${totalScore()}/${bestScore()}`;
+  titleLit = Math.floor(Object.keys(bestMoves).length / 6);   // 6 字クリアするごとに 1 字ずつ虹色（42 字で 7 字とも）
   document.getElementById('select').classList.add('show');
   fitSelect();
 }
@@ -1373,7 +1446,7 @@ const appsBtn = document.getElementById('appsBtn');
 appsBtn.onclick = () => askConfirm(appsMessage(IS_JA), () => { location.href = 'https://daisuqe.github.io/'; }, { cls: 'apps', returnFocus: appsBtn });
 
 // ---- 著作権の表示と LICENSE（LICENSE ファイルと同じ文） ----
-const LICENSE_TEXT = "Copyright (c) 2026 daisuqe. All rights reserved.\nThis game (\"PataKana\"), including its source code, graphics, music data, and\ntext, is the property of the copyright holder. No license is granted to copy,\nmodify, distribute, sublicense, sell, or publish any part of it, in source or\ncompiled form, without prior written permission from the copyright holder.\nYou may play the game as published at its official page.\n本ゲーム「PataKana」(ソースコード、画像、音楽データ、文章を含む)の著作権は、\ndaisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、\n複製、改変、再配布、転載、販売、公開することを禁じます。\n公式に公開されているページで、遊ぶことは自由です。";
+const LICENSE_TEXT = "Copyright (c) 2026 daisuqe. All rights reserved.\nThis game (\"Hamayara Wao!\"), including its source code, graphics, music data, and\ntext, is the property of the copyright holder. No license is granted to copy,\nmodify, distribute, sublicense, sell, or publish any part of it, in source or\ncompiled form, without prior written permission from the copyright holder.\nYou may play the game as published at its official page.\n本ゲーム「はまやらワォ！」(ソースコード、画像、音楽データ、文章を含む)の著作権は、\ndaisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、\n複製、改変、再配布、転載、販売、公開することを禁じます。\n公式に公開されているページで、遊ぶことは自由です。";
 document.getElementById('licenseText').textContent = LICENSE_TEXT;
 const licenseBox = document.getElementById('license'), copyrightBtn = document.getElementById('copyright');
 function closeLicense() {
