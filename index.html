@@ -183,6 +183,51 @@
     #confirmBox, #scoresBox, #licenseBox, #gameMenuBox, #manualBox { zoom: 1.5; }
   }
 #selTitle { cursor: pointer; }   /* 押すと名前を読み上げる */
+  /* ---- オンライン：ほかの人のトップ画面を見る ---- */
+  /* 左上：みんなの画面の一覧を開くボタン（右上のアプリ一覧と左右対称） */
+  #playersBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+    flex: none; width: 53px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-start; }
+  #playersBtn[hidden] { display: none; }
+  #playersBtn:hover { filter: brightness(.85); }
+  #playersBtn:active { background: none; }
+  #playersBtn:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  #playersBtn canvas { width: 52.8px; height: 39.6px; image-rendering: pixelated; display: block; }   /* 1 ドット 3.3px（3px の 1 割増し） */
+  /* ほかの人の画面を見ているとき：タイトルの下に名前。右上・左上のボタンは出さない */
+  #viewName { display: none; margin-top: -10px; font-size: 24px; font-weight: bold; color: #404040; }
+  #select.viewing #viewName { display: block; }
+  #select.viewing #appsBtn, #select.viewing #playersBtn { display: none; }
+  #select.viewing #rowGrid { background: #c4d8ee; }   /* 自分の画面と見分けがつくよう、表の地を薄い青に */
+  #players, #nameDlg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #players.show, #nameDlg.show { display: flex; }
+  #playersBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(420px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #playersTitle { margin: 0; font-size: 32px; font-weight: normal; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #playersTitle canvas { width: 32px; height: 32px; image-rendering: pixelated; display: block; }
+  #playersMe { font-size: 14px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #playersMe button { flex: none; display: block; margin: 6px auto 0; width: 160px; padding: 10px 0; }
+  #playersList { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
+  #playersList .note { font-size: 14px; text-align: center; opacity: .6; padding: 10px 0; }
+  .playerRow { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: transparent; text-align: left; border-radius: 6px; }
+  .playerRow:hover { background: #e4e4e4; }
+  .playerRow:active { background: #d6d6d6; }
+  .playerRow.me { background: #e2ecf6; }
+  .playerRow .rk { width: 2em; text-align: right; font-size: 16px; opacity: .6; }
+  .playerRow canvas { flex: none; image-rendering: pixelated; }
+  .playerRow .nm { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playerRow .sc { font-size: 16px; }
+  #playersClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  #playersClose:focus-visible, .playerRow:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #nameBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #nameMsg { font-size: 15px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #nameIn { font-size: 20px; padding: 8px; text-align: center; border: 2px solid #b0b0b0; border-radius: 6px; background: #fff; user-select: text; -webkit-user-select: text; }
+  #nameIn:focus { outline: none; border-color: #0a0a0a; }
+  #nameErr { min-height: 1.4em; font-size: 13px; text-align: center; color: #c0392b; }
+  #nameBtns { display: flex; gap: 10px; }
+  #nameBtns button { flex: 1; padding: 12px 0; }
+  #nameOk { background: #0a0a0a; color: #fff; }
+  #nameOk:active { background: #343434; }
+  @media (min-width: 900px) and (min-height: 700px) { #playersBox, #nameBox { zoom: 1.5; } }
 </style>
 </head>
 <body>
@@ -205,7 +250,9 @@
 </div>
 <div id="select">
   <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
+  <button id="playersBtn" aria-label="Players" aria-haspopup="dialog" hidden><canvas width="16" height="16"></canvas></button>
   <h1 id="selTitle" class="pix" aria-label="はまやらワォ！"></h1>
+  <div id="viewName"></div>
   <div id="rowGrid"></div>
   <div id="selFoot"><button id="score" class="pix" aria-haspopup="dialog">Score 0</button><button id="selManual" class="pix" aria-haspopup="dialog">Manual</button></div>
   <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
@@ -216,6 +263,22 @@
     <div id="scoresBonus" class="pix" style="display:none"></div>
     <div id="scoresList"></div>
     <button id="scoresClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="players" role="dialog" aria-modal="true" aria-labelledby="playersTitle">
+  <div id="playersBox">
+    <h2 id="playersTitle" class="pix">Players</h2>
+    <div id="playersMe"></div>
+    <div id="playersList"></div>
+    <button id="playersClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="nameDlg" role="dialog" aria-modal="true" aria-labelledby="nameMsg">
+  <div id="nameBox">
+    <div id="nameMsg"></div>
+    <input id="nameIn" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <div id="nameErr"></div>
+    <div id="nameBtns"><button id="nameNo" class="pix">Cancel</button><button id="nameOk" class="pix">OK</button></div>
   </div>
 </div>
 <div id="license" role="dialog" aria-modal="true" aria-label="License">
@@ -1461,17 +1524,31 @@ document.getElementById('undo').onclick = () => {
 };
 document.getElementById('next').onclick = () => {   // クリアしたら、字を選ぶ画面に戻る
   document.getElementById('clear').classList.remove('show'); showSelect();
+  trophyTip();
 };
+// オンラインの機能を足してから最初にクリアしたとき、1回だけ左上のトロフィーのことを知らせる
+const TROPHY_TIP_KEY = 'patakana.trophyTip';
+function trophyTip() {
+  if (!PLAYERS_API) return;
+  try { if (localStorage.getItem(TROPHY_TIP_KEY)) return; localStorage.setItem(TROPHY_TIP_KEY, '1'); } catch (e) { return; }
+  askConfirm(IS_JA ? 'トロフィーアイコンから\n他の人の結果を見る事ができます' : 'Tap the trophy icon\nto see other players’ results',
+    () => { }, { okOnly: true, returnFocus: playersBtn });
+}
 // ゲームの見た目の確認ダイアログ。Yes なら onYes を呼ぶ。No・Esc・外側を押すと閉じるだけ。最初は No にフォーカス
 function askConfirm(msg, onYes, opts = {}) {
   const box = document.getElementById('confirm');
   document.getElementById('confirmMsg').textContent = msg;
   if (opts.cls) box.classList.add(opts.cls);
+  // okOnly：お知らせだけ（No を隠し、Yes を OK にする）
+  const noBtn = document.getElementById('confirmNo'), yesBtn = document.getElementById('confirmYes');
+  noBtn.style.display = opts.okOnly ? 'none' : ''; yesBtn.textContent = opts.okOnly ? 'OK' : 'Yes';
   const close = yes => {
     box.classList.remove('show');
     if (opts.cls) box.classList.remove(opts.cls);
     document.removeEventListener('keydown', onKey);
+    if (opts.okOnly) { if (opts.returnFocus) opts.returnFocus.focus(); return; }
     if (yes) onYes();
+    else if (opts.onNo) opts.onNo();
     else if (opts.returnFocus) opts.returnFocus.focus();
   };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
@@ -1480,7 +1557,7 @@ function askConfirm(msg, onYes, opts = {}) {
   box.onclick = e => { if (e.target === box) close(false); };
   document.addEventListener('keydown', onKey);
   box.classList.add('show');
-  document.getElementById('confirmNo').focus();
+  (opts.okOnly ? yesBtn : noBtn).focus();
 }
 // ---- ゲーム中の Menu：Return to Game / Reset / Manual / Return to Top ----
 const menuBtn = document.getElementById('menu');
@@ -1520,7 +1597,7 @@ function closeManual() {
 }
 function manualKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeManual(); } }
 document.getElementById('mManual').onclick = () => { closeMenu(false); openManual('menu'); };
-document.getElementById('selManual').onclick = () => openManual('select');
+document.getElementById('selManual').onclick = () => viewing ? leaveView() : openManual('select');   // ほかの人の画面では Back
 document.getElementById('manualClose').onclick = closeManual;
 manualBox.onclick = e => { if (e.target === manualBox) closeManual(); };
 window.addEventListener('resize', resize);
@@ -1537,17 +1614,21 @@ function charScore(ch, n) { return Math.max(10, 20 + OPTIMAL[ch] - n); }
 // 行パーフェクト：五十音表の 1 行（あ行〜わ行の 10 行）の字を全部、目標の手数以下で解くと 1 行 10 点を足す（1000 点を超えてよい）
 const ROW_BONUS = 10;
 const rowChars = row => [...row].filter(ch => ch !== ' ');
-function rowBonus() { return GOJUON.filter(row => rowChars(row).every(isBest)).length * ROW_BONUS; }
+function rowBonus(m = shownMoves()) { return GOJUON.filter(row => rowChars(row).every(ch => isBest(ch, m))).length * ROW_BONUS; }
 // 最善点は、クリアした字をどれも目標の手数で解き、全部クリアした行は行パーフェクトにしたときの点数
-function bestScore() {
-  return Object.keys(bestMoves).filter(ch => ch in OPTIMAL).length * 20
-    + GOJUON.filter(row => rowChars(row).every(ch => ch in bestMoves)).length * ROW_BONUS;
+function bestScore(m = shownMoves()) {
+  return Object.keys(m).filter(ch => ch in OPTIMAL).length * 20
+    + GOJUON.filter(row => rowChars(row).every(ch => ch in m)).length * ROW_BONUS;
 }
-function totalScore() { let t = rowBonus(); for (const ch in bestMoves) if (ch in OPTIMAL) t += charScore(ch, bestMoves[ch]); return t; }
+function totalScore(m = shownMoves()) { let t = rowBonus(m); for (const ch in m) if (ch in OPTIMAL) t += charScore(ch, m[ch]); return t; }
 function recordClear(ch, n) {
-  if (!(bestMoves[ch] <= n)) bestMoves[ch] = n;
+  if (!(bestMoves[ch] <= n)) { bestMoves[ch] = n; netDirty(true); }   // 記録が良くなったら、オンラインにも送る
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(bestMoves)); } catch (e) { }
+  sendMoves();
 }
+// ほかの人の画面を見ているときは、その人の記録（viewing）。ふだんは自分の記録
+let viewing = null;
+const shownMoves = () => viewing ? viewing.moves : bestMoves;
 
 // ---- ステージ選択 ----
 // クリアした字の色：虹色 55%・文字の黒 45% を混ぜる（目標以下の手数なら 85%）。左上 (0,0) を 1 色目に、斜めに 1 段ずつ次の色
@@ -1727,7 +1808,7 @@ const SEL_INK = '#404040';   // 選ぶ画面の、まだ虹色でない字とタ
 const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いていない字の背景（白より少し暗く）。目標以下で解いた字だけ白
 // 虹色の濃さ：ふだんは虹色55%・黒45%。目標の手数（OPTIMAL）以下で解いた字は虹色85%
 const RAINBOW_MIX = 0.55, RAINBOW_MIX_BEST = 0.85;
-const isBest = ch => ch in bestMoves && bestMoves[ch] <= OPTIMAL[ch];
+const isBest = (ch, m = shownMoves()) => ch in m && m[ch] <= OPTIMAL[ch];
 function kanaCanvas(ch, done, best = false) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
@@ -1740,7 +1821,7 @@ function kanaCanvas(ch, done, best = false) {
 function pickButton(ch, done, onclick) {
   const b = document.createElement('button');
   b.className = 'pick' + (done ? ' done' : '');
-  b.setAttribute('aria-label', ch + (done ? `（クリア ${bestMoves[ch]} 手）` : ''));
+  b.setAttribute('aria-label', ch + (done ? `（クリア ${shownMoves()[ch]} 手）` : ''));
   b.appendChild(kanaCanvas(ch, done, isBest(ch)));
   b.onclick = onclick;
   return b;
@@ -1760,9 +1841,9 @@ function openScores() {
   const list = document.getElementById('scoresList');
   list.innerHTML = '';
   for (const ch of GOJUON.join('').replace(/ /g, '')) {
-    const done = ch in bestMoves, row = document.createElement('div');
+    const m = shownMoves(), done = ch in m, row = document.createElement('div');
     row.className = 'scoreRow' + (done ? '' : ' none');
-    row.innerHTML = `<span class="ch">${ch}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? bestMoves[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, bestMoves[ch]) : '-'}</span>`;
+    row.innerHTML = `<span class="ch">${ch}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? m[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, m[ch]) : '-'}</span>`;
     list.appendChild(row);
   }
   scoresBox.classList.add('show');
@@ -1790,12 +1871,18 @@ function showSelect() {
   for (const ch of cells) {
     if (ch === ' ') { grid.appendChild(document.createElement('div')); continue; }
     const i = LEVELS.findIndex(lv => lv.name === ch);
-    grid.appendChild(pickButton(ch, ch in bestMoves, () => startStage(i)));
+    grid.appendChild(pickButton(ch, ch in shownMoves(), () => { if (!viewing) startStage(i); }));   // ほかの人の画面では遊べない
   }
   document.getElementById('score').textContent = `Score ${totalScore()}/${bestScore()}`;
-  titleLit = Math.floor(Object.keys(bestMoves).length / 6);   // 6 字クリアするごとに 1 字ずつ虹色（42 字で 7 字とも）
-  document.getElementById('select').classList.add('show');
+  titleLit = Math.floor(Object.keys(shownMoves()).length / 6);   // 6 字クリアするごとに 1 字ずつ虹色（42 字で 7 字とも）
+  // ほかの人の画面：名前を出し、Manual の代わりに Back。右上・左上のボタンは隠す
+  const sel = document.getElementById('select');
+  sel.classList.toggle('viewing', !!viewing);
+  document.getElementById('viewName').textContent = viewing ? viewing.name : '';
+  document.getElementById('selManual').textContent = viewing ? 'Back' : 'Manual';
+  sel.classList.add('show');
   fitSelect();
+  if (!viewing) sendMoves();   // 前に送れなかった記録があれば送る
 }
 // 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう 6px 単位（6×6 ドット）
 function sizeSelect() {
@@ -1888,6 +1975,249 @@ copyrightBtn.onclick = () => {
 };
 document.getElementById('licenseClose').onclick = closeLicense;
 licenseBox.onclick = e => { if (e.target === licenseBox) closeLicense(); };
+
+// ---- オンライン：ほかの人のトップ画面を見る（Cloudflare Workers + D1、server/） ----
+// 名前を登録した人は、字ごとのいちばん少ない手数をサーバーに送る。左上のボタンで一覧を開き、選んだ人のトップ画面（五十音の表）を見る。
+// サーバーは最大100人。点数の順（同じ点なら先に届いた人が上）。名前は5文字まで、あとから変えられない。持ち主は確かめない
+const PLAYERS_API = 'https://hamayara-wao-players.haradadaisuke.workers.dev';   // 空ならオンラインの機能は出さない
+const ME_KEY = 'patakana.me', DIRTY_KEY = 'patakana.netDirty', NAME_MAX = 5;
+function meGet() { try { const v = JSON.parse(localStorage.getItem(ME_KEY)); return v && v.name ? v : null; } catch (e) { return null; } }
+function meSet(v) { try { localStorage.setItem(ME_KEY, JSON.stringify(v)); } catch (e) { } }
+function netDirty(on) {
+  try { if (on === undefined) return localStorage.getItem(DIRTY_KEY) === '1'; localStorage.setItem(DIRTY_KEY, on ? '1' : '0'); } catch (e) { }
+  return false;
+}
+function api(path, body) {
+  return fetch(PLAYERS_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());
+}
+// 自分の記録を送る（登録した人だけ。送れなかったら次に選ぶ画面を出したときにまた送る）
+let sending = null;
+function sendMoves(force) {
+  const me = meGet();
+  if (!PLAYERS_API || !me || sending || !(force || netDirty())) return sending || Promise.resolve(null);
+  const moves = {}; for (const ch in bestMoves) if (ch in OPTIMAL) moves[ch] = bestMoves[ch];
+  sending = api('/api/moves', { name: me.name, moves })
+    .then(r => { if (r && r.ok) netDirty(false); return r; }, () => ({ ok: false, error: 'net' }))
+    .finally(() => { sending = null; });
+  return sending;
+}
+// 名前：見た目の文字で数える（どの言語でも1文字は1文字）
+const gCount = t => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].length; } catch (e) { return [...t].length; } };
+const cleanName = t => String(t || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+const nameKey = t => t.normalize('NFKC').toLowerCase();
+/* 使えない名前（下品・悪意のある言葉）。完全ではなく「なるべく」。サーバーとゲームで同じものを使う（Chain Poker と同じ一覧）
+   比べる前に：NFKC・小文字・カタカナ→ひらがな・数字や記号の置きかえ（0→o など）・空白と記号を消す */
+const BAD_PART=['fuck','fuk','fck','shit','cunt','dick','cock','puss','slut','whor','bitc','nigg','nigr','nazi','hitl','porn','rape','twat','wank','jizz','kike','spic','chink','retard','faggot','dildo','penis','vagin','anus','anal','boob','tits','cum',
+  'ちんこ','ちんぽ','ちんちん','まんこ','うんこ','うんち','せっくす','おっぱい','ころす','ころせ','しね','きちがい','きちが','がいじ','ちょん','しなじん','れいぷ','ふぁっく','やりまん','やりちん','ちくび','いんぽ','死ね','氏ね','殺す','殺せ','糞','屑','犯す','強姦','売春','支那','池沼','基地外','害児','肉便器','淫','痴漢',
+  '씨발','시발','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','좆','존나','개새','새끼','지랄','애미','니미','보지','자지','섹스','꺼져','닥쳐','엠창','느금','쪽발','쪽바리','한남충','김치녀','창녀','걸레',
+  '傻逼','操你','妈的','他妈','屌','日你','婊子','鸡巴'];
+const BAD_EXACT=['ass','fag','sex','kkk','tit','dik','wtf','stfu','gay','hoe','ho','die','kill','jap','うざい','かす','ばか','あほ','ごみ','くず','ぶす','でぶ','はげ','미친','바보','멍청'];
+function badKey(t){
+  let s=String(t||'').normalize('NFKC').toLowerCase();
+  s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));   // カタカナ→ひらがな
+  s=s.replace(/[0134578@$!|]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b','@':'a','$':'s','!':'i','|':'i'})[c]);
+  return s.replace(/[\s\-_.・ー〜~*+=#^'"`,:;()\[\]{}<>\/\\?]/g,'');
+}
+function badName(t){const k=badKey(t);if(!k)return false;return BAD_EXACT.includes(k)||BAD_PART.some(w=>k.includes(w))}
+const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/;
+const NET_ERR = {
+  empty: ['名前を入れてください', 'Please enter a name'],
+  'too-long': [`${NAME_MAX}文字までです`, `Up to ${NAME_MAX} characters`],
+  'bad-char': ['使えない文字が入っています', 'This name has characters that cannot be used'],
+  'bad-word': ['この名前は使えません', 'This name cannot be used'],
+  full: ['100人いっぱいで、今の点数では入れませんでした。\n点数が上がると入れます', 'The list is full (100 players).\nRaise your score to get in'],
+  rate: ['送りすぎです。しばらくしてからもう一度', 'Too many requests. Please try again later'],
+  net: ['つながりませんでした', 'Could not connect'],
+};
+const netErr = e => (NET_ERR[e] || NET_ERR.net)[IS_JA ? 0 : 1];
+function nameError(v) { return !v ? 'empty' : BAD_CHARS.test(v) ? 'bad-char' : gCount(v) > NAME_MAX ? 'too-long' : badName(v) ? 'bad-word' : null; }
+
+// 左上のボタンの絵：トロフィー（16×12、ユーザーの絵）
+const PLAYERS_ICON = [
+  '################',
+  '#..#...######..#',
+  '#..#..#######..#',
+  '##.#.########.##',
+  '.###.##########.',
+  '...##########...',
+  '.#..########....',
+  '###....##.......',
+  '.#.....##.....#.',
+  '......####...###',
+  '....########..#.',
+  '...##########...'
+];
+const TROPHY_GOLD = '#e6b422', TROPHY_RAINBOW = 0.15;   // 金色85%・虹色15%（虹色はタイトルと同じく、左上から斜めに 1 段ずつ次の色）
+const playersBtn = document.getElementById('playersBtn');
+(() => {
+  const c = playersBtn.querySelector('canvas'), g = c.getContext('2d');
+  c.width = PLAYERS_ICON[0].length; c.height = PLAYERS_ICON.length;
+  PLAYERS_ICON.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== '#') return;
+    g.fillStyle = mix(TROPHY_GOLD, RAINBOW[(x + y) % RAINBOW.length], TROPHY_RAINBOW);
+    g.fillRect(x, y, 1, 1);
+  }));
+})();
+playersBtn.hidden = !PLAYERS_API;
+// Players の画面の見出しの左に出す絵：2人（16×16、ユーザーの絵）。1 ドット 2px、見出しの字と同じ色
+const PEOPLE_ICON = [
+  '................',
+  '................',
+  '.#####..........',
+  '#######...#####.',
+  '###.#.#..#######',
+  '###.#.#..#.#.###',
+  '#######..#.#.###',
+  '##.####..#######',
+  '##....#..#.##.##',
+  '.######..#....##',
+  '..##.....######.',
+  '.#####......##..',
+  '#######...#####.',
+  '#######..#######',
+  '#######..#######',
+  '#######..#######'
+];
+(() => {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
+  PEOPLE_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
+  document.getElementById('playersTitle').prepend(c);
+})();
+
+// 一覧の1行に出す小さな五十音表（横画面の表と同じ並び：右の あ行 から左の わ行 へ 10 列 × 5 段）
+const MINI_CELL = 5, MINI_GAP = 1;
+function miniMap(m) {
+  const dpr = window.devicePixelRatio || 1, s = MINI_CELL + MINI_GAP;
+  const w = GOJUON.length * s - MINI_GAP, h = 5 * s - MINI_GAP, c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  GOJUON.forEach((row, ci) => [...row].forEach((ch, r) => {
+    if (ch === ' ') return;
+    // 目標以下で解いた字は緑（点数の一覧と同じ）、クリアした字はグレー、まだの字は薄いグレー
+    g.fillStyle = isBest(ch, m) ? '#46a81a' : ch in m ? '#8c8c8c' : '#dcdcdc';
+    g.fillRect((GOJUON.length - 1 - ci) * s, r * s, MINI_CELL, MINI_CELL);
+  }));
+  return c;
+}
+
+const playersBox = document.getElementById('players');
+let playersList = null;   // 最後に取ってきた一覧
+function renderPlayersMe(msg) {
+  const box = document.getElementById('playersMe'), me = meGet();
+  box.innerHTML = '';
+  if (me) {
+    box.textContent = (IS_JA ? `あなたの名前：${me.name}` : `Your name: ${me.name}`) + (msg ? '\n' + msg : '');
+    return;
+  }
+  box.textContent = (IS_JA ? '名前を登録すると、あなたの画面もほかの人が見られるようになります。' : 'Join to let other players see your screen.') + (msg ? '\n' + msg : '');
+  const b = document.createElement('button'); b.className = 'pix'; b.textContent = 'Join';
+  b.onclick = () => askName('');
+  box.appendChild(b);
+}
+function renderPlayersList(note) {
+  const list = document.getElementById('playersList');
+  list.innerHTML = '';
+  if (note || !playersList || !playersList.length) {
+    const d = document.createElement('div'); d.className = 'note';
+    d.textContent = note || (IS_JA ? 'まだだれもいません' : 'No players yet');
+    list.appendChild(d); return;
+  }
+  const me = meGet(), myKey = me ? nameKey(me.name) : null;
+  playersList.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'playerRow' + (myKey && nameKey(p.name) === myKey ? ' me' : '');
+    const rk = document.createElement('span'); rk.className = 'rk pix'; rk.textContent = i + 1;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+    const sc = document.createElement('span'); sc.className = 'sc pix'; sc.textContent = p.score;
+    b.append(rk, miniMap(p.moves), nm, sc);
+    b.setAttribute('aria-label', `${i + 1}. ${p.name} ${p.score}`);
+    b.onclick = () => openView(p);
+    list.appendChild(b);
+  });
+}
+// 一覧を取ってくる。点数はこのゲームの目標の手数で計算し直して並べる（同じ点なら先に届いた人が上）
+function fetchPlayers() {
+  return api('/api/players').then(r => {
+    playersList = (r.players || []).map(p => {
+      const moves = {}; for (const ch in p.moves || {}) if (ch in OPTIMAL) moves[ch] = p.moves[ch];
+      return { name: p.name, moves, at: p.at || 0, score: totalScore(moves) };
+    }).sort((a, b) => b.score - a.score || a.at - b.at);
+    return playersList;
+  });
+}
+function openPlayers() {
+  renderPlayersMe();
+  renderPlayersList(IS_JA ? '読み込み中…' : 'Loading…');
+  playersBox.classList.add('show');
+  document.addEventListener('keydown', playersKey);
+  document.getElementById('playersClose').focus();
+  // 自分の記録を送ってから一覧を取る（自分の行が新しくなるように）
+  Promise.resolve(sendMoves()).then(fetchPlayers).then(() => renderPlayersList(), () => renderPlayersList(netErr('net')));
+}
+function closePlayers(focusBack = true) {
+  playersBox.classList.remove('show');
+  document.removeEventListener('keydown', playersKey);
+  if (focusBack) playersBtn.focus();
+}
+function playersKey(e) { if (e.key === 'Escape' && !document.getElementById('nameDlg').classList.contains('show') && !document.getElementById('confirm').classList.contains('show')) { e.preventDefault(); closePlayers(); } }
+playersBtn.onclick = openPlayers;
+document.getElementById('playersClose').onclick = () => closePlayers();
+playersBox.onclick = e => { if (e.target === playersBox) closePlayers(); };
+// 選んだ人のトップ画面を見る。Back で自分の画面と一覧に戻る
+function openView(p) {
+  closePlayers(false);
+  viewing = { name: p.name, moves: p.moves };
+  showSelect();
+  document.getElementById('select').scrollTop = 0;
+  document.getElementById('selManual').focus();
+}
+function leaveView() {
+  viewing = null;
+  showSelect();
+  openPlayers();
+}
+
+// 名前の登録：入力 →（同じ名前がいれば注意）→ 確認 → 登録して記録を送る
+const nameDlg = document.getElementById('nameDlg'), nameIn = document.getElementById('nameIn');
+function askName(val) {
+  document.getElementById('nameMsg').textContent = IS_JA ? `名前を入れてください\n（どの言語でも${NAME_MAX}文字まで）` : `Enter your name\n(up to ${NAME_MAX} characters, any language)`;
+  document.getElementById('nameErr').textContent = '';
+  nameIn.value = val;
+  document.getElementById('nameOk').disabled = false;
+  nameDlg.classList.add('show');
+  setTimeout(() => { try { nameIn.focus(); } catch (e) { } }, 50);
+}
+function closeName() { nameDlg.classList.remove('show'); }
+nameIn.addEventListener('input', () => { document.getElementById('nameErr').textContent = nameIn.value && gCount(cleanName(nameIn.value)) > NAME_MAX ? netErr('too-long') : ''; });
+nameIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById('nameOk').click(); }
+  if (e.key === 'Escape') { e.preventDefault(); closeName(); }
+});
+document.getElementById('nameNo').onclick = closeName;
+nameDlg.onclick = e => { if (e.target === nameDlg) closeName(); };
+document.getElementById('nameOk').onclick = async () => {
+  const v = cleanName(nameIn.value), err = nameError(v);
+  if (err) { document.getElementById('nameErr').textContent = netErr(err); return; }
+  document.getElementById('nameOk').disabled = true;
+  let names = [];
+  try { names = (await fetchPlayers()).map(p => p.name); } catch (e) { }
+  closeName();
+  const confirmName = () => askConfirm(IS_JA ? `「${v}」で登録します。\n（登録した名前は以後変更できません）\nよろしいですか？` : `Join as "${v}"?\n(You cannot change the name later)`,
+    () => register(v), { onNo: () => askName(v) });   // No なら名前の入力に戻る
+  if (names.some(n => nameKey(n) === nameKey(v)))
+    askConfirm(IS_JA ? `「${v}」さんは既に登録されています。\nご本人でない場合は別の名前をつけてください。\n\nこの名前で登録しますか？` : `"${v}" is already registered.\nIf that is not you, please choose another name.\n\nUse this name?`,
+      confirmName, { onNo: () => askName(v) });
+  else confirmName();
+};
+async function register(v) {
+  meSet({ name: v });
+  renderPlayersMe(IS_JA ? '送っています…' : 'Sending…');
+  const r = await sendMoves(true);
+  renderPlayersMe(r && r.ok ? (IS_JA ? '登録しました' : 'Joined') : netErr(r && r.error));
+  if (!(r && r.ok)) netDirty(true);   // 送れなかったら、あとでまた送る
+  try { await fetchPlayers(); renderPlayersList(); } catch (e) { }
+}
 
 showSelect();
 </script>

@@ -1,0 +1,12 @@
+name = "hamayara-wao-players"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hamayara-wao-players"
+database_id = "a49a5a0b-8890-4df3-9731-c4b77b39db65"   # wrangler d1 create hamayara-wao-players の結果
+
+[vars]
+# ゲームのページ（ここからだけ呼べる）。カンマ区切り
+ALLOW_ORIGINS = "https://daisuqe.github.io,http://localhost:8773"
