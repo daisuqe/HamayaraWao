@@ -70,6 +70,8 @@
   #help { font-size: 18px; line-height: 1.5; flex: 1; }
   #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #c0c0c0; border-radius: 8px; touch-action: none; display: block; }
   #app.wide #board { align-self: flex-start; }
+  /* 縦の並べ方：余った高さは上の段と盤の間に回し、盤はウサギのすぐ上まで下げる（2026-12-10 ユーザー指定） */
+  #app:not(.wide) #board { margin-top: auto; }
   button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #c0c0c0; color: #0a0a0a; cursor: pointer; }
   button:active { background: #adadad; }
   button.pix { font-size: 24px; }   /* Yodaka のボタンは 24px（1 ドット 3px）。Menu・Undo と同じ */
@@ -94,7 +96,7 @@
   @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
   @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
   /* ステージ選択 */
-  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(12px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12px、表を大きくするため） */
+  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(4px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12→4px、表を大きくするため） */
   #select.show { display: flex; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
@@ -1716,7 +1718,9 @@ function fitSelect() {
   titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
   const base = glyph();
   let done = false;
-  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w), Math.floor(titleMax / w)); d > TITLE_DOT_MIN; d--) {
+  // 大きくするのは、ボタンと並べてもタイトルが画面の真ん中に置ける大きさまで（ユーザー指定：タイトルはなるべく真ん中）
+  const centerMax = apps ? innerWidth - 2 * APPS_ROOM - 2 : innerWidth;
+  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w), Math.floor(titleMax / w), Math.floor(centerMax / w)); d > TITLE_DOT_MIN; d--) {
     titleDotNow = d; renderTitle(); sizeSelect();
     if (glyph() === base) { done = true; break; }
   }
@@ -1725,14 +1729,16 @@ function fitSelect() {
 }
 // 右上のボタン（アプリ一覧）：絵は 29px で、44px の押せる広さの右上。タイトルと重なるなら、タイトルを左へずらし、
 // ボタンの絵をタイトルの右に、タイトルと上下の真ん中をそろえて置く（スマホ）。重ならなければ今までどおり右上
-const APPS_PIC = 29, APPS_GAP = 10, APPS_ROOM = APPS_PIC + APPS_GAP + 10;   // 絵の幅・タイトルとのすき間・画面の右端からの余白
+const APPS_PIC = 29, APPS_GAP = 6, APPS_EDGE = 4, APPS_ROOM = APPS_PIC + APPS_GAP + APPS_EDGE;   // 絵の幅・タイトルとのすき間・画面の右端からの余白（並べるとき。タイトルをなるべく真ん中に置くため小さめ）
 function placeApps() {
   const sel = document.getElementById('select'), t = document.getElementById('selTitle'), btn = document.getElementById('appsBtn');
   t.style.transform = ''; btn.style.top = ''; btn.style.right = '';
   if (sel.classList.contains('viewing') || sel.classList.contains('appsDown')) return;
-  const c = t.firstElementChild || t, tr = c.getBoundingClientRect(), br = btn.getBoundingClientRect();
-  const picLeft = br.right - APPS_PIC;
-  if (tr.right + APPS_GAP <= picLeft || tr.top >= br.top + APPS_PIC) return;   // 重ならない
+  const c = t.firstElementChild || t, tr = c.getBoundingClientRect(), br0 = btn.getBoundingClientRect();
+  if (tr.right + 10 <= br0.right - APPS_PIC || tr.top >= br0.top + APPS_PIC) return;   // 今までの右上の位置で重ならない
+  // 並べる：ボタンを画面の右端に寄せ、タイトルは真ん中のまま。それでも重なる分だけ左へずらす
+  btn.style.right = `max(${APPS_EDGE}px, env(safe-area-inset-right))`;
+  const br = btn.getBoundingClientRect(), picLeft = br.right - APPS_PIC;
   const shift = Math.max(0, Math.min(tr.right + APPS_GAP - picLeft, tr.left - 4));
   t.style.transform = `translateX(${-shift}px)`;
   // 絵の上下をタイトルの真ん中に（#select の中での位置。#select がスクロールしていても同じ）
