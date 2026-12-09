@@ -121,8 +121,9 @@
   #appsBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
     flex: none; width: 44px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-end; }
   #appsBtn:hover { filter: brightness(.85); }
-  /* 幅の狭い画面では、タイトルが右上のボタンと重ならないよう、少し下げる */
-  @media (max-width: 440px) { #select { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }
+  /* 幅の狭い画面（スマホ）では、右上のボタンをタイトルの右に並べる（placeApps）。表を少しでも大きくするため。
+     それでも入らないほど狭いときだけ、タイトルを下げる（appsDown） */
+  #select.appsDown { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
   /* 横向きの低い画面では、すき間を詰めて、9つのボタンと著作権を1画面に収める */
   @media (max-height: 500px) {
     #select { gap: 8px; padding-top: 8px; padding-bottom: calc(10px + var(--rabbitH, 0px)); }
@@ -1697,15 +1698,37 @@ function layoutFoot() {
 // Yodaka が後から届くと字の幅が変わるので、届いたら並べ直す
 document.fonts.load('24px Yodaka').then(() => { if (document.getElementById('select').classList.contains('show')) fitSelect(); });
 function fitSelect() {
+  const sel = document.getElementById('select');
+  // 右上のボタンをタイトルの右に並べられるか：タイトル（1 ドット 6px）とボタンの絵が横に入るなら並べる。入らないほど狭ければタイトルを下げる
+  const w = titleBits ? titleBits.w : (titleBits = titleBitmap()).w, apps = !sel.classList.contains('viewing');
+  const titleMax = apps ? innerWidth - 8 - APPS_ROOM - 2 : innerWidth;   // 並べたときにタイトルに使える幅（2 は太字の分）
+  sel.classList.toggle('appsDown', apps && titleMax < w * TITLE_DOT_MIN);
   layoutFoot();
   const grid = document.getElementById('rowGrid'), glyph = () => grid.style.getPropertyValue('--glyph');
   titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
-  const base = glyph(), w = titleBits ? titleBits.w : 44;
-  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w)); d > TITLE_DOT_MIN; d--) {
+  const base = glyph();
+  let done = false;
+  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w), Math.floor(titleMax / w)); d > TITLE_DOT_MIN; d--) {
     titleDotNow = d; renderTitle(); sizeSelect();
-    if (glyph() === base) return;
+    if (glyph() === base) { done = true; break; }
   }
-  titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
+  if (!done) { titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect(); }
+  placeApps();
+}
+// 右上のボタン（アプリ一覧）：絵は 29px で、44px の押せる広さの右上。タイトルと重なるなら、タイトルを左へずらし、
+// ボタンの絵をタイトルの右に、タイトルと上下の真ん中をそろえて置く（スマホ）。重ならなければ今までどおり右上
+const APPS_PIC = 29, APPS_GAP = 10, APPS_ROOM = APPS_PIC + APPS_GAP + 10;   // 絵の幅・タイトルとのすき間・画面の右端からの余白
+function placeApps() {
+  const sel = document.getElementById('select'), t = document.getElementById('selTitle'), btn = document.getElementById('appsBtn');
+  t.style.transform = ''; btn.style.top = ''; btn.style.right = '';
+  if (sel.classList.contains('viewing') || sel.classList.contains('appsDown')) return;
+  const c = t.firstElementChild || t, tr = c.getBoundingClientRect(), br = btn.getBoundingClientRect();
+  const picLeft = br.right - APPS_PIC;
+  if (tr.right + APPS_GAP <= picLeft || tr.top >= br.top + APPS_PIC) return;   // 重ならない
+  const shift = Math.max(0, Math.min(tr.right + APPS_GAP - picLeft, tr.left - 4));
+  t.style.transform = `translateX(${-shift}px)`;
+  // 絵の上下をタイトルの真ん中に（#select の中での位置。#select がスクロールしていても同じ）
+  btn.style.top = (tr.top - sel.getBoundingClientRect().top + sel.scrollTop + (tr.height - APPS_PIC) / 2) + 'px';
 }
 function renderTitle(lit = titleLit) {
   titleLit = lit;
