@@ -32,7 +32,9 @@
   html, body { margin: 0; height: 100%; background: #ececec; color: #0a0a0a;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
   /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
-  #app { margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; height: 100%; }
+  #app { margin: 0 auto; padding: 10px 10px calc(10px + var(--rabbitH, 0px)); display: flex; flex-direction: column; gap: 8px; height: 100%; }   /* 下はウサギの分あける */
+  /* ウサギ：画面の下をのんびり動く（rabbitTick）。押せない。ダイアログとクリアの画面の下 */
+  #rabbit { position: fixed; left: 0; bottom: max(3px, env(safe-area-inset-bottom)); width: 48px; height: 48px; image-rendering: pixelated; pointer-events: none; z-index: 3; }
   #app.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 16px; }
   #app.wide #headRow { display: contents; }
   #app.wide #headMain { flex: none; order: 0; width: 216px; }
@@ -86,7 +88,7 @@
   @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
   @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
   /* ステージ選択 */
-  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px 24px; overflow-y: auto; }
+  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(24px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける */
   #select.show { display: flex; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
@@ -117,11 +119,10 @@
     flex: none; width: 44px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-end; }
   #appsBtn:hover { filter: brightness(.85); }
   /* 幅の狭い画面では、タイトルが右上のボタンと重ならないよう、少し下げる */
-  /* 左上のトロフィー（幅約 53px）が大きいので、タイトルが画面幅いっぱいになる 560px 以下で下げる */
-  @media (max-width: 560px) { #select { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }
+  @media (max-width: 440px) { #select { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }
   /* 横向きの低い画面では、すき間を詰めて、9つのボタンと著作権を1画面に収める */
   @media (max-height: 500px) {
-    #select { gap: 8px; padding-top: 8px; padding-bottom: 10px; }
+    #select { gap: 8px; padding-top: 8px; padding-bottom: calc(10px + var(--rabbitH, 0px)); }
     #copyright { margin-top: -2px; }   /* Manual のすぐ下（並びのすき間が 8px なので） */
     #select h1 { margin: 0 0 -2px; }
   }
@@ -130,12 +131,15 @@
   #appsBtn canvas { width: 29px; height: 29px; image-rendering: pixelated; display: block; }
   /* 著作権の表示（スタート画面の一番下）と LICENSE の画面 */
   /* スタート画面の一番下：Manual ボタン、その下に著作権 */
-  /* 一番下の段：合計点と Manual ボタンを横に並べる */
-  #selFoot { flex: none; display: flex; align-items: center; gap: 12px; }
-  #score { flex: none; width: var(--scoreW, 160px); padding: 10px 0; white-space: nowrap; }   /* ふだんは Manual と同じ大きさ。字が入らなければ広げる（layoutFoot） */
-  #selFoot.stack { flex-direction: column; gap: 8px; }
-  #selFoot.small button { font-size: 16px; }   /* 24px で横に並ばないときだけ */   /* 横に2つ並ばないときだけ縦に積む（layoutFoot） */
-  #score:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  /* 一番下の段：スコア・フレンズ・ヘルプを横に並べる。幅は layoutFoot が決める（ふだんは 3 つとも同じ幅） */
+  #selFoot { flex: none; display: flex; align-items: stretch; gap: 12px; }   /* ドットの字のボタンも同じ高さに */
+  #selFoot button { flex: none; width: 160px; padding: 10px 0; white-space: nowrap; }
+  /* ドットで描いた字（dotText）。大きさは em で決まるので、まわりの Yodaka の字と同じ大きさになる */
+  .dotText { display: inline-block; vertical-align: middle; image-rendering: pixelated; }
+  #selFoot button[hidden] { display: none; }
+  #selFoot button:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  #selFoot.stack { flex-direction: column; gap: 8px; }   /* 横に並ばないときだけ縦に積む */
+  #selFoot.small button { font-size: 16px; }   /* 24px で横に並ばないときだけ */
   /* 字ごとの点数の一覧（Score を押すと出る） */
   #scores { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
   #scores.show { display: flex; }
@@ -152,8 +156,6 @@
   .scoreRow.none { opacity: .35; }
   #scoresClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
   #scoresClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
-  #selManual { flex: none; width: var(--manW, 160px); padding: 10px 0; white-space: nowrap; }
-  #selManual:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
   #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0a; opacity: .45; }
   #copyright:hover, #copyright:focus-visible { opacity: .8; }
   #copyright:focus-visible { outline: 2px solid #0a0a0a; }
@@ -185,18 +187,10 @@
   }
 #selTitle { cursor: pointer; }   /* 押すと名前を読み上げる */
   /* ---- オンライン：ほかの人のトップ画面を見る ---- */
-  /* 左上：みんなの画面の一覧を開くボタン（右上のアプリ一覧と左右対称） */
-  #playersBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
-    flex: none; width: 53px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-start; }
-  #playersBtn[hidden] { display: none; }
-  #playersBtn:hover { filter: brightness(.85); }
-  #playersBtn:active { background: none; }
-  #playersBtn:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
-  #playersBtn canvas { width: 52.8px; height: 39.6px; image-rendering: pixelated; display: block; }   /* 1 ドット 3.3px（3px の 1 割増し） */
-  /* ほかの人の画面を見ているとき：タイトルの下に名前。右上・左上のボタンは出さない */
+  /* ほかの人の画面を見ているとき：タイトルの下に名前。右上のボタンとフレンズは出さない */
   #viewName { display: none; margin-top: -10px; font-size: 24px; font-weight: bold; color: #303030; }
   #select.viewing #viewName { display: block; }
-  #select.viewing #appsBtn, #select.viewing #playersBtn { display: none; }
+  #select.viewing #appsBtn, #select.viewing #friends { display: none; }
   #select.viewing #rowGrid { background: #c4d8ee; }   /* 自分の画面と見分けがつくよう、表の地を薄い青に */
   #players, #nameDlg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
   #players.show, #nameDlg.show { display: flex; }
@@ -251,11 +245,10 @@
 </div>
 <div id="select">
   <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
-  <button id="playersBtn" aria-label="Players" aria-haspopup="dialog" hidden><canvas width="16" height="16"></canvas></button>
   <h1 id="selTitle" class="pix" aria-label="はまやらワォ！"></h1>
   <div id="viewName"></div>
   <div id="rowGrid"></div>
-  <div id="selFoot"><button id="score" class="pix" aria-haspopup="dialog">Score 0</button><button id="selManual" class="pix" aria-haspopup="dialog">Manual</button></div>
+  <div id="selFoot"><button id="score" class="pix" aria-haspopup="dialog">スコア 0</button><button id="friends" class="pix" aria-haspopup="dialog" hidden>フレンズ</button><button id="selManual" class="pix" aria-haspopup="dialog">ヘルプ</button></div>
   <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
 </div>
 <div id="scores" role="dialog" aria-modal="true" aria-labelledby="scoresTotal">
@@ -268,7 +261,7 @@
 </div>
 <div id="players" role="dialog" aria-modal="true" aria-labelledby="playersTitle">
   <div id="playersBox">
-    <h2 id="playersTitle" class="pix">Players</h2>
+    <h2 id="playersTitle" class="pix">フレンズ</h2>
     <div id="playersMe"></div>
     <div id="playersList"></div>
     <button id="playersClose" class="pix">Close</button>
@@ -383,6 +376,7 @@
 <div id="clear" class="pix"><canvas id="confetti"></canvas>
   <div id="clearCard"><h2 id="clearTitle" aria-label="CLEAR!"></h2><div id="clearKana"></div><div id="clearInfo"></div><div id="clearScore"></div><button id="next" class="pix">OK</button></div>
 </div>
+<canvas id="rabbit" width="16" height="16" aria-hidden="true"></canvas>
 
 <script>
 'use strict';
@@ -805,7 +799,7 @@ function layout() {
   const app = document.getElementById('app'), head = document.getElementById('headRow');
   const side = document.getElementById('side'), main = document.getElementById('headMain');
   app.style.setProperty('--board', '0px');   // 盤がはみ出して画面の幅が広がったままはからないよう、いったん小さく
-  const W = innerWidth - 20, H = innerHeight - 20;
+  const W = innerWidth - 20, H = innerHeight - 20 - rabbitReserve();   // 下はウサギの分あける
   const setGoal = g => { gcv.style.width = gcv.style.height = g + 'px'; };
   // 縦：GOAL は右の Menu の列を除いた幅に収める。盤の幅が決まると見出しの幅も変わるので 2 回はかる
   app.classList.remove('wide');
@@ -1527,12 +1521,12 @@ document.getElementById('next').onclick = () => {   // クリアしたら、字�
   document.getElementById('clear').classList.remove('show'); showSelect();
   trophyTip();
 };
-// オンラインの機能を足してから最初にクリアしたとき、1回だけ左上のトロフィーのことを知らせる
+// オンラインの機能を足してから最初にクリアしたとき、1回だけ「フレンズ」のことを知らせる（前は左上のトロフィーだった）
 const TROPHY_TIP_KEY = 'patakana.trophyTip';
 function trophyTip() {
   if (!PLAYERS_API) return;
   try { if (localStorage.getItem(TROPHY_TIP_KEY)) return; localStorage.setItem(TROPHY_TIP_KEY, '1'); } catch (e) { return; }
-  askConfirm(IS_JA ? 'トロフィーアイコンから\n他の人の結果を見る事ができます' : 'Tap the trophy icon\nto see other players’ results',
+  askConfirm(IS_JA ? 'フレンズから\n他の人の結果を見る事ができます' : 'Tap Friends\nto see other players’ results',
     () => { }, { okOnly: true, returnFocus: playersBtn });
 }
 // ゲームの見た目の確認ダイアログ。Yes なら onYes を呼ぶ。No・Esc・外側を押すと閉じるだけ。最初は No にフォーカス
@@ -1669,30 +1663,33 @@ function titleBitmap() {
   return { w: x0 - 1, h: 6, bits, left };
 }
 // タイトルと表の大きさを決める：タイトルは幅に入る大きさから順に試し、表の字が 6px のときより小さくならない最大のもの
-// Score と Manual は同じ幅（160px か、長いほうの字が入る幅）。ふだんは横に並べ、幅が足りないときだけ縦に積む
+// 下の段のボタン（スコア・フレンズ・ヘルプ）はふだん同じ幅（160px か、画面に入る幅）。ふだんは横に並べ、幅が足りないときだけ縦に積む
 function layoutFoot() {
   const foot = document.getElementById('selFoot'), sel = document.getElementById('select');
-  const sc = document.getElementById('score'), man = document.getElementById('selManual');
-  foot.style.setProperty('--scoreW', 'auto'); foot.style.setProperty('--manW', 'auto'); foot.classList.remove('stack', 'small');
+  const bs = [...foot.children].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
+  bs.forEach(b => b.style.width = 'auto'); foot.classList.remove('stack', 'small');
   const cs = getComputedStyle(sel), avail = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const gap = 12 * (bs.length - 1);
   const need = b => Math.ceil(b.getBoundingClientRect().width) + 12;   // 字が入る最小の幅（左右 6px ずつ）
-  const base = Math.min(160, (avail - 12) / 2);                        // ふだんの幅：2 つとも同じ 160px
-  // 字が入らなければ、まず Score のボタンを広げる（Manual は字が入る幅まで狭めてよい）。
+  const base = Math.min(160, (avail - gap) / bs.length);               // ふだんの幅：どれも同じ
+  // 字が入らないボタンは広げ、そのぶんほかを字が入る幅まで狭める。
   // それでも横に並ばなければ字を 16px に、それでもだめなときだけ縦に積む（縦に積むと表が小さくなるため）
   const row = () => {
-    const sN = need(sc), mN = need(man);
-    if (sN + mN + 12 > avail) return false;
-    const sW = Math.max(sN, base);
-    foot.style.setProperty('--scoreW', sW + 'px');
-    foot.style.setProperty('--manW', Math.max(mN, Math.min(base, avail - 12 - sW)) + 'px');
+    const ns = bs.map(need);
+    if (ns.reduce((a, v) => a + v, 0) + gap > avail) return false;
+    // 字が入らないボタンは字の幅に。残りのボタンは、残った幅を同じに分ける（ふだんの幅まで）
+    const wide = ns.map(v => v > base), wideW = ns.reduce((a, v, i) => a + (wide[i] ? v : 0), 0), nRest = wide.filter(w => !w).length;
+    const rest = nRest ? Math.min(base, (avail - gap - wideW) / nRest) : 0;
+    const ws = ns.map((v, i) => wide[i] ? v : Math.max(v, rest));
+    bs.forEach((b, i) => b.style.width = ws[i] + 'px');
     return true;
   };
   if (row()) return;
   foot.classList.add('small');
   if (row()) return;
   foot.classList.remove('small'); foot.classList.add('stack');
-  const w = Math.min(Math.max(160, need(sc), need(man)), avail) + 'px';
-  foot.style.setProperty('--scoreW', w); foot.style.setProperty('--manW', w);
+  const w = Math.min(Math.max(160, ...bs.map(need)), avail) + 'px';
+  bs.forEach(b => b.style.width = w);
 }
 // Yodaka が後から届くと字の幅が変わるので、届いたら並べ直す
 document.fonts.load('24px Yodaka').then(() => { if (document.getElementById('select').classList.contains('show')) fitSelect(); });
@@ -1877,13 +1874,15 @@ function showSelect() {
     const i = LEVELS.findIndex(lv => lv.name === ch);
     grid.appendChild(pickButton(ch, ch in shownMoves(), () => { if (!viewing) startStage(i); }));   // ほかの人の画面では遊べない
   }
-  document.getElementById('score').textContent = `Score ${totalScore()}/${bestScore()}`;
+  document.getElementById('score').textContent = `スコア ${totalScore()}/${bestScore()}`;
   titleLit = Math.floor(Object.keys(shownMoves()).length / 6);   // 6 字クリアするごとに 1 字ずつ虹色（42 字で 7 字とも）
-  // ほかの人の画面：名前を出し、Manual の代わりに Back。右上・左上のボタンは隠す
+  // ほかの人の画面：名前を出し、ヘルプの代わりに もどる。右上のボタンとフレンズは隠す
   const sel = document.getElementById('select');
   sel.classList.toggle('viewing', !!viewing);
   document.getElementById('viewName').textContent = viewing ? viewing.name : '';
-  document.getElementById('selManual').textContent = viewing ? 'Back' : 'Manual';
+  const man = document.getElementById('selManual');
+  if (viewing) { man.textContent = 'もどる'; man.removeAttribute('aria-label'); }
+  else setDotLabel(man, 'ヘルプ');   // プ は フ に丸を足した絵（dotText）
   sel.classList.add('show');
   fitSelect();
   if (!viewing) sendMoves();   // 前に送れなかった記録があれば送る
@@ -1980,6 +1979,117 @@ copyrightBtn.onclick = () => {
 document.getElementById('licenseClose').onclick = closeLicense;
 licenseBox.onclick = e => { if (e.target === licenseBox) closeLicense(); };
 
+// ---- ウサギ：選ぶ画面とゲーム中に、画面の下をのんびり動く（絵は _work/art/rabbit_AN/rabbit_all_16x16_v2.psd） ----
+// 絵は左向き。# = 体（字と同じグレー）、o = 目と口（白）。右へ行くときは左右を反転して描く
+const RABBIT = {
+  idle: [
+    ['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '......##........', '.....##.###.....', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#######.......', '..##o####.......', '...#####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+  ],
+  idle_sniff: [
+    ['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '.....##.##......', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....######......', '....#######.#...', '...##.######....', '......######....'],
+    ['................', '................', '.....##.##......', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....#####.......', '....######.#....', '....#######.....', '...##.######....', '......######....'],
+    ['................', '................', '................', '.....##.........', '....##.###......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....######......', '....#######.#...', '...##.######....', '......######....'],
+  ],
+  idle_groom: [
+    ['................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '..#..####.......', '..########......', '....#######.#...', '......######....', '.....#######....'],
+    ['................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#######......', '...##o####......', '.##.#####.......', '..#######.......', '...#######......', '.....#######....', '......######....', '.....#######....'],
+    ['................', '................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '..########......', '..###o####......', '..#######.......', '...#######......', '.....#######....', '......######....', '.....#######....'],
+    ['................', '................', '................', '.......##.......', '......##.###....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '.#.##o####......', '.##.#####.......', '..#######.......', '...#######......', '.....######.#...', '......######....', '.....#######....'],
+  ],
+  idle_stand: [
+    ['................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '...#######......', '..##.######.....', '.....######.#...', '......######....', '.....#######....'],
+    ['.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '.....####.......', '....#####.......', '...######.......', '...#..####......', '......#####.....', '......#####.#...', '......######....', '.....######.....'],
+    ['.......##.......', '......##.###....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '.....####.......', '....#####.......', '..#######.......', '......####.#....', '......#####.....', '......#####.....', '......######....', '.....######.....'],
+    ['................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '....######......', '...########.....', '...#.######.#...', '......######....', '.....######.....'],
+  ],
+  run: [
+    ['................', '................', '.......##.##....', '......##.##.....', '.....#..##......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '...########.#...', '...#########....', '...##..#####....', '....#......##...', '.........####...'],
+    ['................', '................', '.....###........', '....#..#####....', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '...########.#...', '..##########....', '.###..#######...', '##.......#####..', '.............###', '................', '................'],
+    ['................', '................', '................', '.....##.###.....', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o######......', '..###########...', '...#########....', '...#########....', '..###..####.....', '.##...###.......', '................'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#######......', '....#######.#...', '....########....', '.....######.....', '....######......'],
+  ],
+};
+const RABBIT_EYE = '#ffffff';
+RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
+// 1 コマの長さ（ミリ秒）。大人しめにするため、どれもゆっくり。base は 1 コマを 2〜4 秒（rabbitNext）
+const RABBIT_MS = { base: 3000, idle: 600, idle_sniff: 320, idle_groom: 300, idle_stand: 400, run: 170 };   // 2026-12-10 もっとゆっくりに（ユーザー指定）
+// 次にする動きの選ばれやすさ。じっとしている（base）時間が全体の 4 割くらいになるように（ユーザー指定）。
+// base 2〜4 秒、idle 2〜3 回くり返し、sniff・groom・stand は 1 回だけで続けてはしない、run は 30〜110px
+// stand は半分くらい、立ったまま（2 コマ目）2〜5 秒止まる（ユーザー指定）
+const RABBIT_PICK = [['base', .40], ['idle', .17], ['idle_sniff', .10], ['idle_groom', .09], ['idle_stand', .14], ['run', .10]];
+const RABBIT_SPEED = 26;   // 跳ねて進む速さ（px/秒）
+const rabbitCv = document.getElementById('rabbit'), rabbitG = rabbitCv.getContext('2d');
+// 1 ドットの大きさ：広い画面は 6px、スマホなどは 4px。ドットがどれも同じ大きさになるよう整数（2026-12-10 ユーザー指定、7px・5px から 1px 小さく）
+function rabbitDot() { return innerHeight >= 700 && innerWidth >= 500 ? 6 : 4; }   // layout から先に呼ばれるので function で書く
+// ウサギのために下をあける高さ。選ぶ画面とゲーム画面の下の余白（--rabbitH）に使う
+function rabbitReserve() {
+  const h = 16 * rabbitDot() + 6;
+  document.documentElement.style.setProperty('--rabbitH', h + 'px');
+  return h;
+}
+const rb = { x: null, dir: -1, anim: 'base', f: 0, t: 0, loops: 0, want: 1, ms: 3000, goal: null, holdF: -1, holdMs: 0 };
+function rabbitDraw() {
+  rabbitG.clearRect(0, 0, 16, 16);
+  RABBIT[rb.anim][rb.f].forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === '.') return;
+    rabbitG.fillStyle = c === '#' ? SEL_INK : RABBIT_EYE;
+    rabbitG.fillRect(x, y, 1, 1);
+  }));
+  const d = rabbitDot();
+  rabbitCv.style.width = rabbitCv.style.height = 16 * d + 'px';
+  rabbitCv.style.left = Math.round(rb.x / d) * d + 'px';   // ドットの大きさ単位で動かす
+  rabbitCv.style.transform = rb.dir > 0 ? 'scaleX(-1)' : '';
+}
+// want 回くり返したら次へ。ms は 1 コマの長さ（省けば RABBIT_MS）
+// holdF のコマだけ holdMs のあいだ止まる（立ったまま止まる、など）
+function rabbitSet(anim, want, ms, holdF = -1, holdMs = 0) { rb.anim = anim; rb.f = 0; rb.t = 0; rb.loops = 0; rb.want = want; rb.ms = ms || RABBIT_MS[anim]; rb.holdF = holdF; rb.holdMs = holdMs; }
+// 次に何をするか：じっとしている（base）が多く、ときどき 耳を動かす・においをかぐ・毛づくろい・立ち上がる・少し跳ねて動く
+function rabbitNext() {
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size), prev = rb.anim;
+  let a;
+  do {   // においをかぐ・毛づくろい・立ち上がる は、同じものを続けない
+    let r = Math.random();
+    a = (RABBIT_PICK.find(([, w]) => (r -= w) < 0) || RABBIT_PICK[0])[0];
+  } while (a === prev && a.startsWith('idle_'));
+  if (a === 'base') return rabbitSet('base', 1, 2000 + Math.random() * 2000);
+  if (a === 'idle') return rabbitSet('idle', 2 + Math.floor(Math.random() * 2));
+  if (a === 'idle_stand' && Math.random() < .5) return rabbitSet(a, 1, 0, 1, 2000 + Math.random() * 3000);
+  if (a !== 'run') return rabbitSet(a, 1);
+  // 跳ねて動く：30〜110px。画面の端に近ければ反対へ
+  let dir = Math.random() < .5 ? -1 : 1;
+  const dist = 30 + Math.random() * 80;
+  if (rb.x + dir * dist < 0 || rb.x + dir * dist > maxX) dir = -dir;
+  rb.goal = Math.max(0, Math.min(maxX, rb.x + dir * dist));
+  rb.dir = dir;
+  rabbitSet('run', Infinity);
+}
+let rabbitLast = 0;
+function rabbitTick(now) {
+  const dt = Math.min(100, now - (rabbitLast || now)); rabbitLast = now;
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size);
+  if (rb.x === null) rb.x = Math.round(maxX * (.15 + Math.random() * .7));
+  rb.x = Math.max(0, Math.min(maxX, rb.x));
+  let changed = false;
+  if (rb.anim === 'run') {
+    rb.x += rb.dir * RABBIT_SPEED * dt / 1000;
+    if ((rb.dir < 0 && rb.x <= rb.goal) || (rb.dir > 0 && rb.x >= rb.goal)) { rb.x = rb.goal; rabbitNext(); }
+    changed = true;
+  }
+  rb.t += dt;
+  for (let fm; rb.t >= (fm = rb.f === rb.holdF ? rb.holdMs : rb.ms);) {
+    rb.t -= fm; rb.f++; changed = true;
+    if (rb.f >= RABBIT[rb.anim].length) { rb.f = 0; if (++rb.loops >= rb.want) rabbitNext(); }
+  }
+  if (changed) rabbitDraw();
+  requestAnimationFrame(rabbitTick);
+}
+rabbitReserve(); rb.x = null; requestAnimationFrame(t => { rabbitTick(t); rabbitDraw(); });
+window.addEventListener('resize', rabbitReserve);
+
 // ---- オンライン：ほかの人のトップ画面を見る（Cloudflare Workers + D1、server/） ----
 // 名前を登録した人は、字ごとのいちばん少ない手数をサーバーに送る。左上のボタンで一覧を開き、選んだ人のトップ画面（五十音の表）を見る。
 // サーバーは最大100人。点数の順（同じ点なら先に届いた人が上）。名前は5文字まで、あとから変えられない。持ち主は確かめない
@@ -2036,33 +2146,45 @@ const NET_ERR = {
 const netErr = e => (NET_ERR[e] || NET_ERR.net)[IS_JA ? 0 : 1];
 function nameError(v) { return !v ? 'empty' : BAD_CHARS.test(v) ? 'bad-char' : gCount(v) > NAME_MAX ? 'too-long' : badName(v) ? 'bad-word' : null; }
 
-// 左上のボタンの絵：トロフィー（16×12、ユーザーの絵）
-const PLAYERS_ICON = [
-  '################',
-  '#..#...######..#',
-  '#..#..#######..#',
-  '##.#.########.##',
-  '.###.##########.',
-  '...##########...',
-  '.#..########....',
-  '###....##.......',
-  '.#.....##.....#.',
-  '......####...###',
-  '....########..#.',
-  '...##########...'
-];
-const TROPHY_GOLD = '#e6b422', TROPHY_RAINBOW = 0.15;   // 金色85%・虹色15%（虹色はタイトルと同じく、左上から斜めに 1 段ずつ次の色）
-const playersBtn = document.getElementById('playersBtn');
-(() => {
-  const c = playersBtn.querySelector('canvas'), g = c.getContext('2d');
-  c.width = PLAYERS_ICON[0].length; c.height = PLAYERS_ICON.length;
-  PLAYERS_ICON.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch !== '#') return;
-    g.fillStyle = mix(TROPHY_GOLD, RAINBOW[(x + y) % RAINBOW.length], TROPHY_RAINBOW);
-    g.fillRect(x, y, 1, 1);
-  }));
-})();
+// 一覧を開くのは、選ぶ画面の下の段の「フレンズ」（スコアとヘルプの間）。
+// 前は左上のトロフィーだった（絵は _work/art/trophy/ にとってある。金色85%・虹色15%で描いていた）
+const playersBtn = document.getElementById('friends');
 playersBtn.hidden = !PLAYERS_API;
+// ---- ドットで描く文字（フレンズ・ヘルプ） ----
+// Yodaka のカタカナは 5×5 で、ズ・プ が読みにくい（ユーザー指定）。ズ は ス に点々、プ は フ に丸を足した絵にする。
+// ほかの字は Yodaka と同じ形（yodaka.ttf をドットに読み取ったもの）。字の下をそろえ、字の間は 1 ドット。
+// 大きさは 1 ドット = 0.125em（Yodaka を 24px で使うと 3px、16px で 2px、32px で 4px）なので、まわりの字と同じ大きさになる
+const DOT_GLYPH = {
+  'フ': ['#####', '....#', '....#', '...#.', '.##..'],
+  'レ': ['#...', '#...', '#..#', '#.#.', '##..'],
+  'ン': ['#....', '.#..#', '....#', '...#.', '###..'],
+  'ヘ': ['.#...', '#.#..', '...#.', '....#'],
+  'ル': ['..#..', '#.#..', '#.#..', '#.#.#', '#.##.'],
+  'ズ': ['.....#.#', '#####...', '...#....', '..#.....', '.#.#....', '#...#...'],   // ス＋点々
+  'プ': ['......#.', '.....#.#', '#####.#.', '....#...', '....#...', '...#....', '.##.....'],   // フ＋丸
+};
+function dotText(el, str, color = '#0a0a0a') {
+  const gs = [...str].map(ch => DOT_GLYPH[ch]);
+  const h = Math.max(...gs.map(g => g.length)), w = gs.reduce((a, g) => a + g[0].length, 0) + gs.length - 1;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.className = 'dotText'; c.setAttribute('aria-hidden', 'true');
+  c.style.width = w * .125 + 'em'; c.style.height = h * .125 + 'em';
+  const g = c.getContext('2d'); g.fillStyle = color;
+  let x0 = 0;
+  for (const rows of gs) {
+    const y0 = h - rows.length;   // 字の下をそろえる
+    rows.forEach((row, y) => [...row].forEach((v, x) => { if (v === '#') g.fillRect(x0 + x, y0 + y, 1, 1); }));
+    x0 += rows[0].length + 1;
+  }
+  el.querySelectorAll('.dotText, .dotTextAlt').forEach(n => n.remove());
+  el.setAttribute('aria-label', str);
+  return c;
+}
+// ボタンや見出しの字を、ドットの絵に置きかえる（見出しの 2 人の絵は残す）
+function setDotLabel(el, str) {
+  [...el.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+  el.appendChild(dotText(el, str));
+}
+setDotLabel(playersBtn, 'フレンズ');
 // Players の画面の見出しの左に出す絵：2人（16×16、ユーザーの絵）。1 ドット 2px、見出しの字と同じ色
 const PEOPLE_ICON = [
   '................',
@@ -2086,7 +2208,9 @@ const PEOPLE_ICON = [
   const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.setAttribute('aria-hidden', 'true');
   const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
   PEOPLE_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
-  document.getElementById('playersTitle').prepend(c);
+  const t = document.getElementById('playersTitle');
+  setDotLabel(t, 'フレンズ');
+  t.prepend(c);
 })();
 
 // 一覧の1行に出す小さな五十音表（横画面の表と同じ並び：右の あ行 から左の わ行 へ 10 列 × 5 段）
