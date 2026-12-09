@@ -28,7 +28,10 @@
   .dotLabel canvas { image-rendering: pixelated; }
   * { box-sizing: border-box; }
   /* スマホでダブルタップしても拡大しない（盤は touch-action: none のまま） */
-  html, body, button { touch-action: manipulation; }
+  /* iPhone では html だけでは効かないことがあるので、すべての要素に付ける（2026-12-10） */
+  * { touch-action: manipulation; }
+  /* 画面全体がドラッグで動いたりずれたりしないよう、ページそのものはスクロールさせない（選ぶ画面などは中でスクロールする） */
+  html, body { overflow: hidden; overscroll-behavior: none; }
   html, body { margin: 0; height: 100%; background: #ececec; color: #0a0a0a;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
   /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
@@ -2129,6 +2132,15 @@ function rabbitTick(now) {
   if (changed) rabbitDraw();
   requestAnimationFrame(rabbitTick);
 }
+// ---- 画面全体がずれないように（iPhone。2026-12-10 ユーザーの報告：ゲーム中に画面全体がずれ、ドラッグで動く） ----
+// 2 本指で広げる（拡大）を止める。iPhone は user-scalable=no を無視するため
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// キーボード（名前の入力）が閉じたあとや、何かのはずみでページがずれたら元に戻す
+function unshift() { if (scrollX || scrollY) scrollTo(0, 0); }
+document.addEventListener('focusout', () => setTimeout(unshift, 100));
+window.addEventListener('scroll', () => { if (!(document.activeElement && document.activeElement.tagName === 'INPUT')) unshift(); });
 rabbitReserve(); rb.x = null; requestAnimationFrame(t => { rabbitTick(t); rabbitDraw(); });
 // ---- ウサギに触る：なでると だんだん なつく、タップすると逃げる（2026-12-10 ユーザー指定） ----
 // なつき度 rabbitLove は -5〜10（はじめ 0）。端末に残す。
