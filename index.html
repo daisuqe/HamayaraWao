@@ -91,7 +91,7 @@
   @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
   @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
   /* ステージ選択 */
-  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(24px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける */
+  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(12px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12px、表を大きくするため） */
   #select.show { display: flex; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
@@ -123,6 +123,11 @@
   #appsBtn:hover { filter: brightness(.85); }
   /* 幅の狭い画面（スマホ）では、右上のボタンをタイトルの右に並べる（placeApps）。表を少しでも大きくするため。
      それでも入らないほど狭いときだけ、タイトルを下げる（appsDown） */
+  /* スマホ縦：タイトルの上の空白をほぼなくす（2026-12-10 ユーザー指定。前は 20px＋タイトルの上 6px） */
+  @media (orientation: portrait) and (max-width: 600px) {
+    #select { padding-top: max(6px, env(safe-area-inset-top)); }
+    #select h1 { margin-top: 0; }
+  }
   #select.appsDown { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
   /* 横向きの低い画面では、すき間を詰めて、9つのボタンと著作権を1画面に収める */
   @media (max-height: 500px) {
@@ -1914,7 +1919,7 @@ function showSelect() {
   fitSelect();
   if (!viewing) sendMoves();   // 前に送れなかった記録があれば送る
 }
-// 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう 6px 単位（6×6 ドット）
+// 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう、1 ドットが実際の点の整数倍（6×6 ドット）
 function sizeSelect() {
   const sel = document.getElementById('select'), grid = document.getElementById('rowGrid');
   const copy = document.getElementById('copyright'), man = document.getElementById('selFoot');
@@ -1928,7 +1933,10 @@ function sizeSelect() {
   const h = innerHeight - (grid.getBoundingClientRect().top + sel.scrollTop) - gapY - man.offsetHeight - (gapY + copyM) - copy.offsetHeight
     - padB - padG * 2 - gapG * (rows - 1);
   const cell = Math.min(w / cols, h / rows) - padP;                    // ボタンの内側の余白
-  const px = Math.max(18, Math.floor(cell / 6) * 6);
+  // 字の 1 ドットが画面の実際の点（デバイスピクセル）の整数倍になる大きさにする。ドットの大きさはそろったまま、
+  // 高解像度の画面（スマホは 3 倍が多い）では 6px 刻みより細かく（3 倍なら 2px 刻み）選べるので、余りの高さが小さくなる（2026-12-10）
+  const dpr = window.devicePixelRatio || 1;
+  const px = Math.max(18, Math.floor(cell * dpr / 6) * 6 / dpr);
   grid.style.setProperty('--glyph', px + 'px');
 }
 window.addEventListener('resize', () => {
