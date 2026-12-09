@@ -34,7 +34,10 @@
   /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
   #app { margin: 0 auto; padding: 10px 10px calc(10px + var(--rabbitH, 0px)); display: flex; flex-direction: column; gap: 8px; height: 100%; }   /* 下はウサギの分あける */
   /* ウサギ：画面の下をのんびり動く（rabbitTick）。押せない。ダイアログとクリアの画面の下 */
-  #rabbit { position: fixed; left: 0; bottom: max(3px, env(safe-area-inset-bottom)); width: 48px; height: 48px; image-rendering: pixelated; pointer-events: none; z-index: 3; }
+  #rabbit { position: fixed; left: 0; bottom: max(3px, env(safe-area-inset-bottom)); width: 48px; height: 48px; image-rendering: pixelated; z-index: 3; touch-action: none; cursor: pointer; }
+  /* なでたときに出るハート（ウサギの上にふわっと上がって消える） */
+  .rabbitHeart { position: fixed; image-rendering: pixelated; pointer-events: none; z-index: 3; animation: rabbitHeart 1s ease-out forwards; }
+  @keyframes rabbitHeart { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-36px); } }
   #app.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 16px; }
   #app.wide #headRow { display: contents; }
   #app.wide #headMain { flex: none; order: 0; width: 216px; }
@@ -93,7 +96,7 @@
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
-    background: #c0c0c0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー */
+    background: #c0c0c0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー（フレンズの画面だけ薄い青） */
   .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
   .pick:active { background: transparent; opacity: .7; }
   .pick canvas { width: var(--glyph, 36px); height: var(--glyph, 36px); image-rendering: pixelated; display: block; }
@@ -1807,14 +1810,15 @@ const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いてい
 // 虹色の濃さ：ふだんは虹色73%・黒27%（2026-12-09 に 55% → 65% → 75% → 80% → 65% → 73%）。目標の手数（OPTIMAL）以下で解いた字は虹色85%
 const RAINBOW_MIX = 0.73, RAINBOW_MIX_BEST = 0.85;
 // 選ぶ画面で、目標の手数に届いていない字とまだクリアしていない字の背景：SEL_BG を 20% 透かす（不透明度 80%、表の地のグレーが透ける）
-const SEL_BG_DONE = 'rgba(248,248,248,.8)';
+const SEL_BG_DONE = 'rgba(248,248,248,.8)';   // （フレンズの画面だけは SEL_BG_VIEW）
+const SEL_BG_VIEW = 'rgba(255,255,255,.5)';   // フレンズの盤面を見るとき：最善手でない字とクリアしていない字の地は真っ白の 50%（ユーザー指定）
 const isBest = (ch, m = shownMoves()) => ch in m && m[ch] <= OPTIMAL[ch];
 // sel：選ぶ画面の字（クリアの画面では背景を透かさない）
 function kanaCanvas(ch, done, best = false, sel = false) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
   KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
-    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : sel ? SEL_BG_DONE : SEL_BG);
+    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : sel ? (viewing ? SEL_BG_VIEW : SEL_BG_DONE) : SEL_BG);
     g.fillRect(x, y, 1, 1);
   }));
   return c;
@@ -2013,6 +2017,7 @@ const RABBIT = {
     ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#######......', '....#######.#...', '....########....', '.....######.....', '....######......'],
   ],
 };
+const RABBIT_BODY = '#c0c0c0';   // 体はボタンの地の色（2026-12-10 ユーザー指定）
 const RABBIT_EYE = '#ececec';   // 目と鼻は背景と同じ色（体はタイトルと同じ SEL_INK）
 RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
 // しっぽを振る：じっとしているときに、ときどき しっぽ（右下の 1 ドット）を体の側へ 1 ドット寄せては戻す、をぱぱっと数回（ユーザー指定）
@@ -2038,7 +2043,7 @@ function rabbitDraw() {
   rabbitG.clearRect(0, 0, 16, 16);
   RABBIT[rb.anim][rb.f].forEach((row, y) => [...row].forEach((c, x) => {
     if (c === '.') return;
-    rabbitG.fillStyle = c === '#' ? SEL_INK : RABBIT_EYE;
+    rabbitG.fillStyle = c === '#' ? RABBIT_BODY : RABBIT_EYE;
     rabbitG.fillRect(x, y, 1, 1);
   }));
   const d = rabbitDot();
@@ -2048,7 +2053,7 @@ function rabbitDraw() {
 }
 // want 回くり返したら次へ。ms は 1 コマの長さ（省けば RABBIT_MS）
 // holdF のコマだけ holdMs のあいだ止まる（立ったまま止まる、など）
-function rabbitSet(anim, want, ms, holdF = -1, holdMs = 0) { rb.anim = anim; rb.f = 0; rb.t = 0; rb.loops = 0; rb.want = want; rb.ms = ms || RABBIT_MS[anim]; rb.holdF = holdF; rb.holdMs = holdMs; }
+function rabbitSet(anim, want, ms, holdF = -1, holdMs = 0) { rb.anim = anim; rb.f = 0; rb.t = 0; rb.loops = 0; rb.want = want; rb.ms = ms || RABBIT_MS[anim]; rb.holdF = holdF; rb.holdMs = holdMs; rb.speed = RABBIT_SPEED; }
 // 次に何をするか：じっとしている（base）が多く、ときどき 耳を動かす・においをかぐ・毛づくろい・立ち上がる・少し跳ねて動く
 function rabbitNext() {
   const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size), prev = rb.anim;
@@ -2058,7 +2063,7 @@ function rabbitNext() {
     a = (RABBIT_PICK.find(([, w]) => (r -= w) < 0) || RABBIT_PICK[0])[0];
   } while (a === prev && a.startsWith('idle_'));
   // じっとしていたあと、7 割くらいで しっぽを 2〜4 回振って、またしばらくじっとする
-  if (prev === 'base' && rb.wagged === false && Math.random() < .7) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
+  if (prev === 'base' && rb.wagged === false && Math.random() < .7 + rabbitLove * .03) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
   if (prev === 'wag') return rabbitSet('base', 1, 1000 + Math.random() * 1500);
   rb.wagged = a !== 'base';
   if (a === 'base') return rabbitSet('base', 1, 2000 + Math.random() * 2000);
@@ -2081,7 +2086,7 @@ function rabbitTick(now) {
   rb.x = Math.max(0, Math.min(maxX, rb.x));
   let changed = false;
   if (rb.anim === 'run') {
-    rb.x += rb.dir * RABBIT_SPEED * dt / 1000;
+    rb.x += rb.dir * rb.speed * dt / 1000;
     if ((rb.dir < 0 && rb.x <= rb.goal) || (rb.dir > 0 && rb.x >= rb.goal)) { rb.x = rb.goal; rabbitNext(); }
     changed = true;
   }
@@ -2094,6 +2099,81 @@ function rabbitTick(now) {
   requestAnimationFrame(rabbitTick);
 }
 rabbitReserve(); rb.x = null; requestAnimationFrame(t => { rabbitTick(t); rabbitDraw(); });
+// ---- ウサギに触る：なでると だんだん なつく、タップすると逃げる（2026-12-10 ユーザー指定） ----
+// なつき度 rabbitLove は -5〜10（はじめ 0）。端末に残す。
+// なでる（押したまま、またはマウスを乗せたまま、ウサギの上で動かす）：しっぽを振り、なつき度が上がる。とてもなついていると、まれにハートが出る。
+//   なついていない（0 より下）ときは、なでても半分くらいは逃げる。
+// タップ：なつき度が下がる。なついていないほど遠くへ速く逃げる。とてもなついている（7 以上）と逃げずに立ち上がるだけ
+const LOVE_KEY = 'patakana.rabbitLove';
+let rabbitLove = 0;
+try { rabbitLove = Math.max(-5, Math.min(10, +localStorage.getItem(LOVE_KEY) || 0)); } catch (e) { }
+function rabbitLoveAdd(d) {
+  rabbitLove = Math.max(-5, Math.min(10, rabbitLove + d));
+  try { localStorage.setItem(LOVE_KEY, String(rabbitLove)); } catch (e) { }
+}
+// 逃げる：触った所の反対へ。dist px を speed px/秒で
+function rabbitFlee(fromX, dist, speed) {
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size);
+  let dir = fromX > rb.x + size / 2 ? -1 : 1;
+  if ((dir < 0 && rb.x < 20) || (dir > 0 && rb.x > maxX - 20)) dir = -dir;   // 端にいたら反対へ
+  rb.dir = dir; rb.goal = Math.max(0, Math.min(maxX, rb.x + dir * dist));
+  rabbitSet('run', Infinity, 90); rb.speed = speed; rb.wagged = true;
+  rabbitDraw();
+}
+// ハート（7×6）。なでてなつき度が上がったときに出す
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function rabbitHeart() {
+  const d = rabbitDot(), c = document.createElement('canvas'), r = rabbitCv.getBoundingClientRect();
+  c.width = 7; c.height = 6; c.className = 'rabbitHeart';
+  // 色：ドットごとに虹色と体の色のあいだ（半分ずつ。虹色はタイトルと同じく斜めに 1 段ずつ次の色）
+  const g = c.getContext('2d');
+  HEART.forEach((row, y) => [...row].forEach((v, x) => { if (v !== '#') return; g.fillStyle = mix(RABBIT_BODY, RAINBOW[(x + y) % RAINBOW.length], .5); g.fillRect(x, y, 1, 1); }));
+  c.style.width = 7 * d + 'px'; c.style.height = 6 * d + 'px';
+  c.style.left = r.left + r.width / 2 - 3.5 * d + (Math.random() - .5) * 4 * d + 'px';
+  c.style.top = r.top - 4 * d + 'px';
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1100);
+}
+let petLast = 0, petDist = 0;
+function rabbitPet(x) {
+  const now = performance.now();
+  if (rb.anim === 'run' && rb.speed > RABBIT_SPEED) return;   // 逃げている最中はなでられない
+  if (now - petLast < 350) return;   // 続けてなでても 0.35 秒に 1 回
+  petLast = now;
+  if (rabbitLove < 0 && Math.random() < .5) { rabbitLoveAdd(.25); return rabbitFlee(x, 60 + Math.random() * 60, 160); }
+  rabbitLoveAdd(.5);
+  if (rb.anim !== 'wag') rabbitSet('wag', 3); else rb.want = rb.loops + 3;   // なでている間は しっぽを振りつづける
+  rb.wagged = true;
+  // ハートは超レア（ユーザー指定）：なつき度 10 で 1 回なでるごとに 2%、7 以上で 0.5%、それより下は出ない
+  if (Math.random() < (rabbitLove >= 10 ? .02 : rabbitLove >= 7 ? .005 : 0)) rabbitHeart();
+  rabbitDraw();
+}
+function rabbitTap(x) {
+  rabbitLoveAdd(-1);
+  if (rabbitLove >= 7) { rabbitSet('idle_stand', 1); rb.wagged = true; return rabbitDraw(); }   // なついていれば びっくりして立つだけ
+  const shy = (7 - rabbitLove) / 12;   // なついていないほど 1 に近い
+  rabbitFlee(x, 60 + shy * 200, 120 + shy * 180);
+}
+let petDown = null;
+rabbitCv.addEventListener('pointerdown', e => {
+  petDown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; petDist = 0;
+  try { rabbitCv.setPointerCapture(e.pointerId); } catch (err) { }
+});
+rabbitCv.addEventListener('pointermove', e => {
+  const pressed = !!petDown;
+  if (!pressed && e.pointerType !== 'mouse') return;
+  const d = Math.hypot(e.movementX || 0, e.movementY || 0);
+  if (pressed) petDown.moved += d;
+  // 押したまま、またはマウスを乗せたまま 30px 動かすごとに 1 回なでる
+  if (pressed && petDown.moved < 12) return;
+  petDist += d;
+  if (petDist >= 30) { petDist = 0; rabbitPet(e.clientX); }
+});
+rabbitCv.addEventListener('pointerup', e => {
+  const p = petDown; petDown = null;
+  if (p && p.moved < 12 && performance.now() - p.t < 500) rabbitTap(e.clientX);
+});
+rabbitCv.addEventListener('pointercancel', () => { petDown = null; });
 window.addEventListener('resize', rabbitReserve);
 
 // ---- オンライン：ほかの人のトップ画面を見る（Cloudflare Workers + D1、server/） ----
