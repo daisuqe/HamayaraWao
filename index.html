@@ -2015,13 +2015,15 @@ const RABBIT = {
 };
 const RABBIT_EYE = '#ffffff';
 RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
+// しっぽを振る：じっとしているときに、ときどき しっぽ（右下の 1 ドット）を体の側へ 1 ドット寄せては戻す、をぱぱっと数回（ユーザー指定）
+RABBIT.wag = [RABBIT.base[0].map((row, y) => y === 13 ? row.slice(0, 11) + '#.' + row.slice(13) : row), RABBIT.base[0]];
 // 1 コマの長さ（ミリ秒）。大人しめにするため、どれもゆっくり。base は 1 コマを 2〜4 秒（rabbitNext）
-const RABBIT_MS = { base: 3000, idle: 600, idle_sniff: 320, idle_groom: 300, idle_stand: 400, run: 170 };   // 2026-12-10 もっとゆっくりに（ユーザー指定）
+const RABBIT_MS = { base: 3000, wag: 90, idle: 600, idle_sniff: 320, idle_groom: 300, idle_stand: 400, run: 170 };   // 2026-12-10 もっとゆっくりに（ユーザー指定）
 // 次にする動きの選ばれやすさ。じっとしている（base）時間が全体の 4 割くらいになるように（ユーザー指定）。
 // base 2〜4 秒、idle 2〜3 回くり返し、sniff・groom・stand は 1 回だけで続けてはしない、run は 30〜110px
 // stand は半分くらい、立ったまま（2 コマ目）2〜5 秒止まる（ユーザー指定）
 const RABBIT_PICK = [['base', .40], ['idle', .17], ['idle_sniff', .10], ['idle_groom', .09], ['idle_stand', .14], ['run', .10]];
-const RABBIT_SPEED = 26;   // 跳ねて進む速さ（px/秒）
+const RABBIT_SPEED = 78;   // 跳ねて進む速さ（px/秒）。2026-12-10 ユーザー指定で 26 から 3 倍
 const rabbitCv = document.getElementById('rabbit'), rabbitG = rabbitCv.getContext('2d');
 // 1 ドットの大きさ：広い画面は 6px、スマホなどは 4px。ドットがどれも同じ大きさになるよう整数（2026-12-10 ユーザー指定、7px・5px から 1px 小さく）
 function rabbitDot() { return innerHeight >= 700 && innerWidth >= 500 ? 6 : 4; }   // layout から先に呼ばれるので function で書く
@@ -2055,6 +2057,10 @@ function rabbitNext() {
     let r = Math.random();
     a = (RABBIT_PICK.find(([, w]) => (r -= w) < 0) || RABBIT_PICK[0])[0];
   } while (a === prev && a.startsWith('idle_'));
+  // じっとしていたあと、ときどき しっぽを 2〜4 回振って、またしばらくじっとする
+  if (prev === 'base' && rb.wagged === false && Math.random() < .4) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
+  if (prev === 'wag') return rabbitSet('base', 1, 1000 + Math.random() * 1500);
+  rb.wagged = a !== 'base';
   if (a === 'base') return rabbitSet('base', 1, 2000 + Math.random() * 2000);
   if (a === 'idle') return rabbitSet('idle', 2 + Math.floor(Math.random() * 2));
   if (a === 'idle_stand' && Math.random() < .5) return rabbitSet(a, 1, 0, 1, 2000 + Math.random() * 3000);
