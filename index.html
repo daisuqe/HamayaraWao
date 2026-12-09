@@ -2013,7 +2013,7 @@ const RABBIT = {
     ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#######......', '....#######.#...', '....########....', '.....######.....', '....######......'],
   ],
 };
-const RABBIT_EYE = '#ffffff';
+const RABBIT_EYE = '#ececec';   // 目と鼻は背景と同じ色（体はタイトルと同じ SEL_INK）
 RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
 // しっぽを振る：じっとしているときに、ときどき しっぽ（右下の 1 ドット）を体の側へ 1 ドット寄せては戻す、をぱぱっと数回（ユーザー指定）
 RABBIT.wag = [RABBIT.base[0].map((row, y) => y === 13 ? row.slice(0, 11) + '#.' + row.slice(13) : row), RABBIT.base[0]];
@@ -2057,8 +2057,8 @@ function rabbitNext() {
     let r = Math.random();
     a = (RABBIT_PICK.find(([, w]) => (r -= w) < 0) || RABBIT_PICK[0])[0];
   } while (a === prev && a.startsWith('idle_'));
-  // じっとしていたあと、ときどき しっぽを 2〜4 回振って、またしばらくじっとする
-  if (prev === 'base' && rb.wagged === false && Math.random() < .4) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
+  // じっとしていたあと、7 割くらいで しっぽを 2〜4 回振って、またしばらくじっとする
+  if (prev === 'base' && rb.wagged === false && Math.random() < .7) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
   if (prev === 'wag') return rabbitSet('base', 1, 1000 + Math.random() * 1500);
   rb.wagged = a !== 'base';
   if (a === 'base') return rabbitSet('base', 1, 2000 + Math.random() * 2000);
