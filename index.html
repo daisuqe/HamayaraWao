@@ -70,8 +70,8 @@
   #help { font-size: 18px; line-height: 1.5; flex: 1; }
   #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #c0c0c0; border-radius: 8px; touch-action: none; display: block; }
   #app.wide #board { align-self: flex-start; }
-  /* 縦の並べ方：余った高さは上の段と盤の間に回し、盤はウサギのすぐ上まで下げる（2026-12-10 ユーザー指定） */
-  #app:not(.wide) #board { margin-top: auto; }
+  /* 縦の並べ方：余った高さは、上の段と盤の間・盤とウサギの間に半分ずつ */
+  #app:not(.wide) #board { margin-top: auto; margin-bottom: auto; }   /* 上の段とウサギの間の真ん中（2026-12-10 ユーザー指定で、ウサギのすぐ上から変更） */
   button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #c0c0c0; color: #0a0a0a; cursor: pointer; }
   button:active { background: #adadad; }
   button.pix { font-size: 24px; }   /* Yodaka のボタンは 24px（1 ドット 3px）。Menu・Undo と同じ */
@@ -2073,8 +2073,21 @@ const rabbitCv = document.getElementById('rabbit'), rabbitG = rabbitCv.getContex
 // 1 ドットの大きさ：広い画面は 6px、スマホなどは 4px。ドットがどれも同じ大きさになるよう整数（2026-12-10 ユーザー指定、7px・5px から 1px 小さく）
 function rabbitDot() { return innerHeight >= 700 && innerWidth >= 500 ? 6 : 4; }   // layout から先に呼ばれるので function で書く
 // ウサギのために下をあける高さ。選ぶ画面とゲーム画面の下の余白（--rabbitH）に使う
+// ウサギは画面の下の安全な場所（iPhone のホームバーの上、env(safe-area-inset-bottom)）に立つので、その分も含める。
+// 前は含めておらず、iPhone のホーム画面アプリで盤とウサギが重なっていた（2026-12-10）
+// （layout から先に呼ばれるので、測るための要素はその場で作る）
+function safeBottom() {
+  let p = document.getElementById('safeProbe');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'safeProbe';
+    p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(p);
+  }
+  return parseFloat(getComputedStyle(p).paddingBottom) || 0;
+}
 function rabbitReserve() {
-  const h = 16 * rabbitDot() + 6;
+  const safe = safeBottom();
+  const h = 16 * rabbitDot() + 6 + Math.max(0, safe - 3);   // ウサギの下は max(3px, safe-area)
   document.documentElement.style.setProperty('--rabbitH', h + 'px');
   return h;
 }
