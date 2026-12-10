@@ -105,6 +105,11 @@
   .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
   .pick:active { background: transparent; opacity: .7; }
   .pick canvas { width: var(--glyph, 36px); height: var(--glyph, 36px); image-rendering: pixelated; display: block; }
+  /* 目標より少なく解いた字（金色）に、ときどき光る十字の星（superSparkle）。字のドットの半分の大きさのドットで描く */
+  .pick.super { position: relative; }
+  .pick .sparkle { position: absolute; width: calc(var(--glyph, 36px) * 5 / 12); height: calc(var(--glyph, 36px) * 5 / 12); pointer-events: none;
+    image-rendering: pixelated; animation: sparkle 1.4s steps(1) forwards; }   /* 2026-12-11 0.7 秒から半分の速さに */
+  @keyframes sparkle { 0% { clip-path: inset(40%); } 20% { clip-path: inset(20%); } 40% { clip-path: inset(0); } 65% { clip-path: inset(20%); } 85% { clip-path: inset(40%); } 100% { clip-path: inset(50%); } }
   /* 確認ダイアログ */
   #confirm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; }
   #confirm.show { display: flex; }
@@ -1844,25 +1849,54 @@ function playFanfare() {
 }
 const SEL_INK = '#303030';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
 const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いていない字の背景（白より少し暗く）。目標以下で解いた字だけ白
-// 虹色の濃さ：ふだんは虹色73%・黒27%（2026-12-09 に 55% → 65% → 75% → 80% → 65% → 73%）。目標の手数（OPTIMAL）以下で解いた字は虹色85%
-const RAINBOW_MIX = 0.73, RAINBOW_MIX_BEST = 0.85;
+// 虹色の濃さ：どちらも虹色85%・黒15%（2026-12-11 ユーザー指定。前はクリア 73%、最善手 85%）。
+// 最善手（目標の手数以下）とクリア（目標より多い）は、選ぶ画面では字の地の色で見分ける（SEL_BG_CLEAR）
+const RAINBOW_MIX = 0.85, RAINBOW_MIX_BEST = 0.85;
+const SEL_BG_CLEAR = '#dce9f5';   // 選ぶ画面で、クリア（目標より多い）の字の地：薄い青（2026-12-11 ユーザー指定。サンプルの #d4e3f2 をわずかに明るく）
 // 選ぶ画面で、目標の手数に届いていない字とまだクリアしていない字の背景：SEL_BG を 20% 透かす（不透明度 80%、表の地のグレーが透ける）
 const SEL_BG_DONE = 'rgba(248,248,248,.8)';   // （フレンズの画面だけは SEL_BG_VIEW）
 const SEL_BG_VIEW = 'rgba(255,255,255,.5)';   // フレンズの盤面を見るとき：最善手でない字とクリアしていない字の地は真っ白の 50%（ユーザー指定）
 const isBest = (ch, m = shownMoves()) => ch in m && m[ch] <= OPTIMAL[ch];
 // sel：選ぶ画面の字（クリアの画面では背景を透かさない）
+// 目標の手数（OPTIMAL）より少ない手数で解いた字：地は金色、字は虹色100%（2026-12-11 ユーザー指定）
+const SUPER_BG = '#f9edc8';   // 金色（トロフィーの #e6b422）25%・白75%（2026-12-11 ユーザー指定。#e6b422 → 白半分 #f3da91 → もっと白く）
+const isSuper = (ch, m = shownMoves()) => ch in m && m[ch] < OPTIMAL[ch];
+// 金色の字に、ときどき十字の星がピカッと光る（2026-12-11 ユーザー指定）。1.5〜4 秒ごとに、金色の字の 1 つの、どこかの角のあたりで
+// 星は 5×5 ドットの十字（真ん中は白、先は薄い金色）。真ん中から広がって、また縮んで消える（.sparkle のアニメーション、1.4 秒）
+const SPARKLE = ['..o..', '..o..', 'oo#oo', '..o..', '..o..'];
+function superSparkle() {
+  setTimeout(superSparkle, 1500 + Math.random() * 2500);
+  if (!document.getElementById('select').classList.contains('show')) return;
+  const bs = [...document.querySelectorAll('#rowGrid .pick.super')];
+  if (!bs.length) return;
+  const b = bs[Math.floor(Math.random() * bs.length)];
+  const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'sparkle'; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d');
+  SPARKLE.forEach((row, y) => [...row].forEach((v, x) => { if (v === '.') return; g.fillStyle = v === '#' ? '#ffffff' : '#fff6d0'; g.fillRect(x, y, 1, 1); }));
+  // 置く場所：字の四隅のどれかのあたり（字の上に少しはみ出してもよい）
+  const corner = Math.floor(Math.random() * 4);
+  c.style[corner & 1 ? 'right' : 'left'] = Math.round(Math.random() * 20) + '%';
+  c.style[corner & 2 ? 'bottom' : 'top'] = Math.round(Math.random() * 20) + '%';
+  b.appendChild(c);
+  setTimeout(() => c.remove(), 1500);
+}
+setTimeout(superSparkle, 1500);
 function kanaCanvas(ch, done, best = false, sel = false) {
   const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
   const g = c.getContext('2d');
+  if (done && best && isSuper(ch)) {
+    KANA[ch].forEach((row, y) => [...row].forEach((v, x) => { g.fillStyle = PIX[v] ? RAINBOW[(x + y) % RAINBOW.length] : SUPER_BG; g.fillRect(x, y, 1, 1); }));
+    return c;
+  }
   KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
-    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : sel ? (viewing ? SEL_BG_VIEW : SEL_BG_DONE) : SEL_BG);
+    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : sel ? (done ? SEL_BG_CLEAR : viewing ? SEL_BG_VIEW : SEL_BG_DONE) : SEL_BG);
     g.fillRect(x, y, 1, 1);
   }));
   return c;
 }
 function pickButton(ch, done, onclick) {
   const b = document.createElement('button');
-  b.className = 'pick' + (done ? ' done' : '');
+  b.className = 'pick' + (done ? ' done' : '') + (done && isSuper(ch) ? ' super' : '');
   b.setAttribute('aria-label', ch + (done ? `（クリア ${shownMoves()[ch]} 手）` : ''));
   b.appendChild(kanaCanvas(ch, done, isBest(ch), true));
   b.onclick = onclick;
