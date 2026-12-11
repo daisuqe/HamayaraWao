@@ -32,7 +32,7 @@
   * { touch-action: manipulation; }
   /* 画面全体がドラッグで動いたりずれたりしないよう、ページそのものはスクロールさせない（選ぶ画面などは中でスクロールする） */
   html, body { overflow: hidden; overscroll-behavior: none; }
-  html, body { margin: 0; height: 100%; background: #ececec; color: #0a0a0a;
+  html, body { margin: 0; height: 100%; background: #f8f8f8; color: #0a0a0a;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
   /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
   #app { margin: 0 auto; padding: 10px 10px calc(10px + var(--rabbitH, 0px)); display: flex; flex-direction: column; gap: 8px; height: 100%; }   /* 下はウサギの分あける */
@@ -96,7 +96,7 @@
   @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
   @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
   /* ステージ選択 */
-  #select { position: fixed; inset: 0; background: #ececec; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(4px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12→4px、表を大きくするため） */
+  #select { position: fixed; inset: 0; background: #f8f8f8; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(4px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12→4px、表を大きくするため） */
   #select.show { display: flex; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
   /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
@@ -1854,7 +1854,7 @@ const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いてい
 const RAINBOW_MIX = 0.85, RAINBOW_MIX_BEST = 0.85;
 const SEL_BG_CLEAR = '#dce9f5';   // 選ぶ画面で、クリア（目標より多い）の字の地：薄い青（2026-12-11 ユーザー指定。サンプルの #d4e3f2 をわずかに明るく）
 // 選ぶ画面で、目標の手数に届いていない字とまだクリアしていない字の背景：SEL_BG を 20% 透かす（不透明度 80%、表の地のグレーが透ける）
-const SEL_BG_DONE = 'rgba(248,248,248,.8)';   // （フレンズの画面だけは SEL_BG_VIEW）
+const SEL_BG_DONE = '#f8f8f8';   // まだクリアしていない字の地。画面全体の背景と同じ色（2026-12-11 ユーザー指定 #f0f0f0 → #f8f8f8。前は rgba(248,248,248,.8)）。フレンズの画面だけは SEL_BG_VIEW
 const SEL_BG_VIEW = 'rgba(255,255,255,.5)';   // フレンズの盤面を見るとき：最善手でない字とクリアしていない字の地は真っ白の 50%（ユーザー指定）
 const isBest = (ch, m = shownMoves()) => ch in m && m[ch] <= OPTIMAL[ch];
 // sel：選ぶ画面の字（クリアの画面では背景を透かさない）
@@ -2028,7 +2028,7 @@ const APPS_ICON = [
 ];
 (() => {
   const g = document.querySelector('#appsBtn canvas').getContext('2d');
-  g.fillStyle = '#d2d2d2';   // 白に近い薄いグレー（背景 #ececec の上でうっすら見える）
+  g.fillStyle = '#d2d2d2';   // 白に近い薄いグレー（背景 #f8f8f8 の上でうっすら見える）
   APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
 })();
 const IS_JA = /^ja/i.test(navigator.language || '');
@@ -2092,7 +2092,7 @@ const RABBIT = {
   ],
 };
 const RABBIT_BODY = '#c0c0c0';   // 体はボタンの地の色（2026-12-10 ユーザー指定）
-const RABBIT_EYE = '#ececec';   // 目と鼻は背景と同じ色（体はタイトルと同じ SEL_INK）
+const RABBIT_EYE = '#f8f8f8';   // 目と鼻は背景と同じ色（体はタイトルと同じ SEL_INK）
 RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
 // しっぽを振る：じっとしているときに、ときどき しっぽ（右下の 1 ドット）を体の側へ 1 ドット寄せては戻す、をぱぱっと数回（ユーザー指定）
 RABBIT.wag = [RABBIT.base[0].map((row, y) => y === 13 ? row.slice(0, 11) + '#.' + row.slice(13) : row), RABBIT.base[0]];
