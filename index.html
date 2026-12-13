@@ -18,6 +18,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="はまやらワォ！">
+<link rel="manifest" href="manifest.json">
 <style>
   /* Yodaka（ドットフォント）：説明文以外の英語に使う。1ドット = 140/1000em（大文字と数字は高さ5ドット・幅4ドット、
      左に半ドットの余白）。size-adjust で 8px のとき 1ドット = 1px。半ドットの余白がずれないよう、16px の倍数で使う */
@@ -2286,6 +2287,10 @@ function netDirty(on) {
 function api(path, body) {
   return fetch(PLAYERS_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());
 }
+// オフライン対応：一度開けば、電波がなくても遊べる（sw.js がゲームのファイルを端末に保存しておく。2026-12-14）
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });   // sw.js はいつも新しいものを見に行く
+// 電波が戻ったら、送っていない記録をすぐ送る
+window.addEventListener('online', () => sendMoves());
 // 自分の記録を送る（登録した人だけ。送れなかったら次に選ぶ画面を出したときにまた送る）
 let sending = null;
 function sendMoves(force) {
