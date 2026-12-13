@@ -2404,8 +2404,9 @@ function miniMap(m) {
   const g = c.getContext('2d'); g.scale(dpr, dpr);
   GOJUON.forEach((row, ci) => [...row].forEach((ch, r) => {
     if (ch === ' ') return;
-    // 目標以下で解いた字は緑（点数の一覧と同じ）、クリアした字はグレー、まだの字は薄いグレー
-    g.fillStyle = isBest(ch, m) ? '#46a81a' : ch in m ? '#8c8c8c' : '#dcdcdc';
+    // 目標より少なく解いた字は黄色、目標ちょうどで解いた字（最善手）は青、クリアした字はグレー、まだの字は薄いグレー
+    // （2026-12-14 ユーザー指定。前は最善手を緑 #46a81a、目標より少ないのも同じ緑。黄はオレンジ寄り、青は水色寄り。#f2c230→#f4ae2a→#f59b20、#3f86d6→#4aa8e8→#55c0f0）
+    g.fillStyle = isSuper(ch, m) ? '#f59b20' : isBest(ch, m) ? '#55c0f0' : ch in m ? '#8c8c8c' : '#dcdcdc';
     g.fillRect((GOJUON.length - 1 - ci) * s, r * s, MINI_CELL, MINI_CELL);
   }));
   return c;
