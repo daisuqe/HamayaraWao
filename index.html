@@ -201,6 +201,14 @@
   #manualText { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
   #manualText li.fig { list-style: none; margin: 6px 0 8px -1.2em; display: flex; justify-content: center; }
   #manualText li.fig svg { display: block; }
+  /* オフラインモードのスライドスイッチ（ヘルプの一番下） */
+  #offlineRow { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; }
+  #offlineRow[hidden] { display: none; }
+  #offlineSw { position: relative; flex: none; width: 44px; min-width: 0; max-width: 44px; height: 24px; padding: 0; border: none; border-radius: 12px; background: #c0c0c0; cursor: pointer; transition: background .15s; }
+  #offlineSw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  #offlineSw[aria-checked="true"] { background: #46a81a; }   /* オンは緑（最善手の手数と同じ緑） */
+  #offlineSw[aria-checked="true"]::after { left: 23px; }
+  #offlineSw:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
   #manualClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
   /* PC など広い画面では、ダイアログを中身ごと 1.5 倍に（Yodaka のドットが 16px→24px で 3px にそろう） */
   @media (min-width: 900px) and (min-height: 700px) {
@@ -381,7 +389,9 @@
       <li>GOAL と同じ絵になればクリア。</li>
       <li>Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
       <li>スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。各行の文字全部最善手でクリアすると10点追加。</li>
+      <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
     </ul>
+    <div id="offlineRow" hidden><span id="offlineLabel">オフラインモード：</span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
     <button id="manualClose" class="pix">Close</button>
   </div>
 </div>
@@ -2288,8 +2298,30 @@ function netDirty(on) {
 function api(path, body) {
   return fetch(PLAYERS_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());
 }
-// オフライン対応：一度開けば、電波がなくても遊べる（sw.js がゲームのファイルを端末に保存しておく。2026-12-14）
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });   // sw.js はいつも新しいものを見に行く
+// オフラインモード：オンにすると、一度開けば電波がなくても遊べる（sw.js がゲームのファイルを端末に保存しておく）
+// ヘルプの一番下のスイッチで切りかえる。デフォルトはオフ（2026-12-15 ユーザー指定）。
+// オフのときは登録を解除して保存したファイルも消す（前の版でもう登録された端末も、開けばオフになる）
+const OFFLINE_KEY = 'patakana.offline';
+const swOK = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
+const offlineOn = () => { try { return localStorage.getItem(OFFLINE_KEY) === '1'; } catch (e) { return false; } };
+function applyOffline(on) {
+  if (!swOK) return;
+  if (on) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { }); return; }   // sw.js はいつも新しいものを見に行く
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('hamayara-wao')).forEach(k => caches.delete(k))).catch(() => { });
+}
+{
+  const sw = document.getElementById('offlineSw');
+  document.getElementById('offlineRow').hidden = !swOK;
+  sw.setAttribute('aria-checked', offlineOn());
+  sw.onclick = () => {
+    const on = !offlineOn();
+    try { localStorage.setItem(OFFLINE_KEY, on ? '1' : '0'); } catch (e) { }
+    sw.setAttribute('aria-checked', on);
+    applyOffline(on);
+  };
+  applyOffline(offlineOn());
+}
 // 電波が戻ったら、送っていない記録をすぐ送る
 window.addEventListener('online', () => sendMoves());
 // 自分の記録を送る（登録した人だけ。送れなかったら次に選ぶ画面を出したときにまた送る）
